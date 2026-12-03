@@ -446,11 +446,43 @@ app.get("/api/budgets", async (req, res) => {
     }
 });
 
+
 // ==============================
 // SAVINGS GOALS - MYSQL
+// MODULE 7: MULTI-MONTH SAVINGS TRACKING
 // ==============================
 
-// Add a savings goal for the logged-in user
+// Validate a date in YYYY-MM-DD format.
+function isValidGoalDate(date) {
+    if (typeof date !== "string" ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+        return false;
+    }
+
+    const [year, month, day] = date.split("-").map(Number);
+    const parsedDate = new Date(Date.UTC(year, month - 1, day));
+
+    return (
+        parsedDate.getUTCFullYear() === year &&
+        parsedDate.getUTCMonth() === month - 1 &&
+        parsedDate.getUTCDate() === day
+    );
+}
+
+// Convert database dates into YYYY-MM-DD format.
+function formatGoalDate(date) {
+    if (!date) {
+        return null;
+    }
+
+    if (date instanceof Date) {
+        return date.toISOString().slice(0, 10);
+    }
+
+    return String(date).slice(0, 10);
+}
+
+// Add a savings goal for the logged-in user.
 app.post("/api/goals", async (req, res) => {
     const userId = req.session.userId;
 
@@ -465,7 +497,8 @@ app.post("/api/goals", async (req, res) => {
         goal_name,
         target_amount,
         current_amount,
-        target_date
+        start_date,
+        end_date
     } = req.body;
 
     const name = typeof goal_name === "string"
@@ -484,29 +517,37 @@ app.post("/api/goals", async (req, res) => {
         current_amount === "" ||
         !Number.isFinite(current) ||
         current < 0 ||
-        (target_date !== undefined &&
-            target_date !== null &&
-            target_date !== "" &&
-            (typeof target_date !== "string" ||
-             !/^\d{4}-\d{2}-\d{2}$/.test(target_date)))
+        !isValidGoalDate(start_date) ||
+        !isValidGoalDate(end_date) ||
+        end_date < start_date
     ) {
         return res.status(400).json({
             success: false,
-            message: "Please enter valid savings goal information."
+            message: "Enter a valid goal name, amounts, start date, and end date. The end date must be on or after the start date."
         });
     }
 
     try {
         await db.execute(
             `INSERT INTO savings_goals
-                (user_id, goal_name, target_amount, current_amount, target_date)
-             VALUES (?, ?, ?, ?, ?)`,
+                (
+                    user_id,
+                    goal_name,
+                    target_amount,
+                    current_amount,
+                    target_date,
+                    start_date,
+                    end_date
+                )
+             VALUES (?, ?, ?, ?, ?, ?, ?)`,
             [
                 userId,
                 name,
                 target,
                 current,
-                target_date || null
+                end_date,
+                start_date,
+                end_date
             ]
         );
 
@@ -525,7 +566,9 @@ app.post("/api/goals", async (req, res) => {
     }
 });
 
-// Get savings goals belonging to the logged-in user
+
+// Get savings goals belonging to the logged-in user.
+// Include the total of all contributions for each goal.
 app.get("/api/goals", async (req, res) => {
     const userId = req.session.userId;
 
@@ -539,29 +582,48 @@ app.get("/api/goals", async (req, res) => {
     try {
         const [rows] = await db.execute(
             `SELECT
-                goal_id,
-                goal_name,
-                target_amount,
-                current_amount,
-                target_date
-             FROM savings_goals
-             WHERE user_id = ?
-             ORDER BY goal_id DESC`,
+                g.goal_id,
+                g.goal_name,
+                g.target_amount,
+                g.current_amount,
+                g.target_date,
+                g.start_date,
+                g.end_date,
+                COALESCE(SUM(c.amount), 0) AS contribution_total
+             FROM savings_goals g
+             LEFT JOIN savings_goal_contributions c
+                ON g.goal_id = c.goal_id
+                AND g.user_id = c.user_id
+             WHERE g.user_id = ?
+             GROUP BY
+                g.goal_id,
+                g.goal_name,
+                g.target_amount,
+                g.current_amount,
+                g.target_date,
+                g.start_date,
+                g.end_date
+             ORDER BY g.goal_id DESC`,
             [userId]
         );
 
-        const goals = rows.map(goal => ({
-            ...goal,
-            target_amount: Number(goal.target_amount),
-            current_amount: Number(goal.current_amount),
-            target_date: goal.target_date
-                ? (
-                    goal.target_date instanceof Date
-                        ? goal.target_date.toISOString().slice(0, 10)
-                        : String(goal.target_date).slice(0, 10)
-                )
-                : null
-        }));
+        const goals = rows.map(goal => {
+            const startingAmount = Number(goal.current_amount) || 0;
+            const contributionTotal =
+                Number(goal.contribution_total) || 0;
+
+            return {
+                ...goal,
+                target_amount: Number(goal.target_amount),
+                current_amount: startingAmount,
+                starting_amount: startingAmount,
+                contribution_total: contributionTotal,
+                total_saved: startingAmount + contributionTotal,
+                target_date: formatGoalDate(goal.target_date),
+                start_date: formatGoalDate(goal.start_date),
+                end_date: formatGoalDate(goal.end_date)
+            };
+        });
 
         res.json({
             success: true,
@@ -574,6 +636,164 @@ app.get("/api/goals", async (req, res) => {
         res.status(500).json({
             success: false,
             message: "Could not load savings goals."
+        });
+    }
+});
+
+
+// Record a savings contribution for a specific goal.
+app.post("/api/goals/:goalId/contributions", async (req, res) => {
+    const userId = req.session.userId;
+
+    if (!userId) {
+        return res.status(401).json({
+            success: false,
+            message: "Please log in first."
+        });
+    }
+
+    const goalId = Number(req.params.goalId);
+    const amount = Number(req.body.amount);
+    const contributionDate = req.body.contribution_date;
+
+    if (
+        !Number.isInteger(goalId) ||
+        goalId <= 0 ||
+        req.body.amount === "" ||
+        !Number.isFinite(amount) ||
+        amount <= 0 ||
+        !isValidGoalDate(contributionDate)
+    ) {
+        return res.status(400).json({
+            success: false,
+            message: "Enter a valid contribution amount and date."
+        });
+    }
+
+    try {
+        const [goals] = await db.execute(
+            `SELECT goal_id, start_date, end_date
+             FROM savings_goals
+             WHERE goal_id = ? AND user_id = ?`,
+            [goalId, userId]
+        );
+
+        if (goals.length === 0) {
+            return res.status(404).json({
+                success: false,
+                message: "Savings goal not found."
+            });
+        }
+
+        const goal = goals[0];
+        const startDate = formatGoalDate(goal.start_date);
+        const endDate = formatGoalDate(goal.end_date);
+
+        if (
+            (startDate && contributionDate < startDate) ||
+            (endDate && contributionDate > endDate)
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "The contribution date must be within the goal start and end dates."
+            });
+        }
+
+        await db.execute(
+            `INSERT INTO savings_goal_contributions
+                (goal_id, user_id, amount, contribution_date)
+             VALUES (?, ?, ?, ?)`,
+            [goalId, userId, amount, contributionDate]
+        );
+
+        res.status(201).json({
+            success: true,
+            message: "Savings contribution recorded successfully."
+        });
+
+    } catch (error) {
+        console.error("Save contribution error:", error.message);
+
+        res.status(500).json({
+            success: false,
+            message: "Could not record your savings contribution."
+        });
+    }
+});
+
+
+// Get contribution history for a specific goal.
+app.get("/api/goals/:goalId/contributions", async (req, res) => {
+    const userId = req.session.userId;
+
+    if (!userId) {
+        return res.status(401).json({
+            success: false,
+            message: "Please log in first."
+        });
+    }
+
+    const goalId = Number(req.params.goalId);
+
+    if (!Number.isInteger(goalId) || goalId <= 0) {
+        return res.status(400).json({
+            success: false,
+            message: "Invalid savings goal."
+        });
+    }
+
+    try {
+        const [goals] = await db.execute(
+            `SELECT goal_id
+             FROM savings_goals
+             WHERE goal_id = ? AND user_id = ?`,
+            [goalId, userId]
+        );
+
+        if (goals.length === 0) {
+            return res.status(404).json({
+                success: false,
+                message: "Savings goal not found."
+            });
+        }
+
+        const [rows] = await db.execute(
+            `SELECT
+                contribution_id,
+                amount,
+                contribution_date,
+                created_at
+             FROM savings_goal_contributions
+             WHERE goal_id = ? AND user_id = ?
+             ORDER BY contribution_date DESC, contribution_id DESC`,
+            [goalId, userId]
+        );
+
+        const contributions = rows.map(contribution => ({
+            ...contribution,
+            amount: Number(contribution.amount),
+            contribution_date: formatGoalDate(
+                contribution.contribution_date
+            )
+        }));
+
+        const totalContributions = contributions.reduce(
+            (total, contribution) => total + contribution.amount,
+            0
+        );
+
+        res.json({
+            success: true,
+            contributions,
+            total_contributions: totalContributions
+        });
+
+    } catch (error) {
+        console.error("Load contribution history error:", error.message);
+
+        res.status(500).json({
+            success: false,
+            message: "Could not load contribution history."
         });
     }
 });

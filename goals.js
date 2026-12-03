@@ -26,9 +26,31 @@ function createElement(tag, className, text) {
     return element;
 }
 
+function formatDate(date) {
+    if (!date) {
+        return "Not set";
+    }
+
+    const value = String(date).slice(0, 10);
+    const parts = value.split("-").map(Number);
+
+    if (parts.length !== 3 || parts.some(Number.isNaN)) {
+        return value;
+    }
+
+    const formatted = new Date(parts[0], parts[1] - 1, parts[2]);
+
+    return formatted.toLocaleDateString("en-US");
+}
+
 function getGoalProgress(goal) {
     const target = Number(goal.target_amount) || 0;
-    const saved = Number(goal.current_amount) || 0;
+
+    // The backend includes contributions in total_saved.
+    // Fall back to current_amount for older goal records.
+    const saved = Number(
+        goal.total_saved ?? goal.current_amount
+    ) || 0;
 
     const remaining = Math.max(0, target - saved);
 
@@ -44,7 +66,7 @@ function getGoalProgress(goal) {
     };
 }
 
-function getMonthlySavings(remaining, targetDate) {
+function getMonthlySavings(remaining, endDate) {
     if (remaining <= 0) {
         return {
             amount: 0,
@@ -52,32 +74,37 @@ function getMonthlySavings(remaining, targetDate) {
         };
     }
 
-    if (!targetDate) {
+    if (!endDate) {
         return {
             amount: null,
-            message: "Add a target date to calculate the monthly savings needed."
+            message: "Add an end date to calculate the monthly savings needed."
         };
     }
 
-    const parts = String(targetDate).slice(0, 10).split("-").map(Number);
+    const parts = String(endDate).slice(0, 10).split("-").map(Number);
 
     if (parts.length !== 3 || parts.some(Number.isNaN)) {
         return {
             amount: null,
-            message: "The target date could not be calculated."
+            message: "The end date could not be calculated."
         };
     }
 
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    const deadline = new Date(parts[0], parts[1] - 1, parts[2]);
+    const deadline = new Date(
+        parts[0],
+        parts[1] - 1,
+        parts[2]
+    );
+
     deadline.setHours(0, 0, 0, 0);
 
     if (deadline < today) {
         return {
             amount: null,
-            message: "The target date has passed. Consider updating your deadline."
+            message: "The end date has passed. Consider updating your goal."
         };
     }
 
@@ -86,7 +113,10 @@ function getMonthlySavings(remaining, targetDate) {
         Math.ceil((deadline - today) / (1000 * 60 * 60 * 24))
     );
 
-    const monthsRemaining = Math.max(1, Math.ceil(daysRemaining / 30.4375));
+    const monthsRemaining = Math.max(
+        1,
+        Math.ceil(daysRemaining / 30.4375)
+    );
 
     const monthlyAmount = remaining / monthsRemaining;
 
@@ -98,9 +128,10 @@ function getMonthlySavings(remaining, targetDate) {
 
 function createGoalCard(goal) {
     const progress = getGoalProgress(goal);
+
     const monthlySavings = getMonthlySavings(
         progress.remaining,
-        goal.target_date
+        goal.end_date || goal.target_date
     );
 
     const item = createElement("div", "goal-item");
@@ -110,15 +141,35 @@ function createGoalCard(goal) {
     const details = createElement("div", "goal-details");
 
     details.append(
-        createElement("p", "", `Target amount: ${formatMoney(progress.target)}`),
-        createElement("p", "", `Currently saved: ${formatMoney(progress.saved)}`),
-        createElement("p", "", `Remaining: ${formatMoney(progress.remaining)}`),
         createElement(
             "p",
             "",
-            goal.target_date
-                ? `Target date: ${String(goal.target_date).slice(0, 10)}`
-                : "No target date set"
+            `Target amount: ${formatMoney(progress.target)}`
+        ),
+        createElement(
+            "p",
+            "",
+            `Total saved: ${formatMoney(progress.saved)}`
+        ),
+        createElement(
+            "p",
+            "",
+            `Remaining: ${formatMoney(progress.remaining)}`
+        ),
+        createElement(
+            "p",
+            "",
+            `Starting amount: ${formatMoney(goal.starting_amount ?? goal.current_amount)}`
+        ),
+        createElement(
+            "p",
+            "",
+            `Start date: ${formatDate(goal.start_date)}`
+        ),
+        createElement(
+            "p",
+            "",
+            `End date: ${formatDate(goal.end_date || goal.target_date)}`
         )
     );
 
@@ -148,7 +199,10 @@ function createGoalCard(goal) {
     progressBar.style.width = `${progress.percentage}%`;
 
     progressBar.setAttribute("role", "progressbar");
-    progressBar.setAttribute("aria-valuenow", progress.percentage.toFixed(1));
+    progressBar.setAttribute(
+        "aria-valuenow",
+        progress.percentage.toFixed(1)
+    );
     progressBar.setAttribute("aria-valuemin", "0");
     progressBar.setAttribute("aria-valuemax", "100");
     progressBar.setAttribute(
@@ -161,7 +215,11 @@ function createGoalCard(goal) {
     const savingsInfo = createElement("div", "goal-savings-info");
 
     savingsInfo.append(
-        createElement("p", "", `Amount remaining: ${formatMoney(progress.remaining)}`),
+        createElement(
+            "p",
+            "",
+            `Amount remaining: ${formatMoney(progress.remaining)}`
+        ),
         createElement(
             "p",
             "",
@@ -178,10 +236,7 @@ function createGoalCard(goal) {
         insight.classList.add("success");
         insightText.textContent =
             `Congratulations! You reached your ${goal.goal_name} savings goal.`;
-    } else if (
-        goal.target_date &&
-        monthlySavings.amount === null
-    ) {
+    } else if (monthlySavings.amount === null) {
         insight.classList.add("warning");
         insightText.textContent = monthlySavings.message;
     } else if (progress.percentage >= 75) {
@@ -198,23 +253,318 @@ function createGoalCard(goal) {
 
     insight.appendChild(insightText);
 
+    // Track Progress button
+    const trackButton = createElement(
+        "button",
+        "track-progress-button",
+        "Track Progress"
+    );
+
+    trackButton.type = "button";
+
+    const progressPanel = createElement(
+        "div",
+        "goal-contribution-panel"
+    );
+
+    progressPanel.hidden = true;
+
+    const contributionTitle = createElement(
+        "h4",
+        "",
+        "Add a Savings Contribution"
+    );
+
+    const contributionForm = createElement(
+        "form",
+        "contribution-form"
+    );
+
+    const amountLabel = createElement(
+        "label",
+        "",
+        "Contribution Amount"
+    );
+
+    const amountInput = createElement("input");
+    amountInput.type = "number";
+    amountInput.name = "amount";
+    amountInput.min = "0.01";
+    amountInput.step = "0.01";
+    amountInput.required = true;
+    amountInput.placeholder = "Enter amount";
+
+    amountLabel.appendChild(amountInput);
+
+    const dateLabel = createElement(
+        "label",
+        "",
+        "Contribution Date"
+    );
+
+    const dateInput = createElement("input");
+    dateInput.type = "date";
+    dateInput.name = "contribution_date";
+    dateInput.required = true;
+    dateInput.value = new Date().toLocaleDateString("en-CA");
+
+    if (goal.start_date) {
+        dateInput.min = String(goal.start_date).slice(0, 10);
+    }
+
+    if (goal.end_date || goal.target_date) {
+        dateInput.max = String(
+            goal.end_date || goal.target_date
+        ).slice(0, 10);
+    }
+
+    dateLabel.appendChild(dateInput);
+
+    const addContributionButton = createElement(
+        "button",
+        "",
+        "Save Contribution"
+    );
+
+    addContributionButton.type = "submit";
+
+    const contributionMessage = createElement(
+        "p",
+        "contribution-message"
+    );
+
+    contributionForm.append(
+        amountLabel,
+        dateLabel,
+        addContributionButton,
+        contributionMessage
+    );
+
+    const historyTitle = createElement(
+        "h4",
+        "",
+        "Contribution History"
+    );
+
+    const historyList = createElement(
+        "div",
+        "contribution-history"
+    );
+
+    progressPanel.append(
+        contributionTitle,
+        contributionForm,
+        historyTitle,
+        historyList
+    );
+
+    trackButton.addEventListener("click", async () => {
+        progressPanel.hidden = !progressPanel.hidden;
+
+        if (!progressPanel.hidden) {
+            await loadContributionHistory(
+                goal.goal_id,
+                historyList,
+                contributionMessage
+            );
+        }
+    });
+
+    contributionForm.addEventListener("submit", async event => {
+        event.preventDefault();
+
+        contributionMessage.textContent = "";
+        contributionMessage.className = "contribution-message";
+
+        const amount = Number(amountInput.value);
+        const contributionDate = dateInput.value;
+
+        if (!Number.isFinite(amount) || amount <= 0) {
+            contributionMessage.textContent =
+                "Enter a contribution amount greater than zero.";
+            contributionMessage.classList.add("error");
+            return;
+        }
+
+        if (!contributionDate) {
+            contributionMessage.textContent =
+                "Please select a contribution date.";
+            contributionMessage.classList.add("error");
+            return;
+        }
+
+        if (
+            goal.start_date &&
+            contributionDate < String(goal.start_date).slice(0, 10)
+        ) {
+            contributionMessage.textContent =
+                "The contribution date cannot be before the start date.";
+            contributionMessage.classList.add("error");
+            return;
+        }
+
+        const endDate = goal.end_date || goal.target_date;
+
+        if (
+            endDate &&
+            contributionDate > String(endDate).slice(0, 10)
+        ) {
+            contributionMessage.textContent =
+                "The contribution date cannot be after the end date.";
+            contributionMessage.classList.add("error");
+            return;
+        }
+
+        addContributionButton.disabled = true;
+
+        try {
+            const response = await fetch(
+                `/api/goals/${goal.goal_id}/contributions`,
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        amount,
+                        contribution_date: contributionDate
+                    })
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    data.message || "Could not save contribution."
+                );
+            }
+
+            contributionMessage.textContent =
+                "Contribution saved successfully!";
+            contributionMessage.classList.add("success");
+
+            contributionForm.reset();
+
+            dateInput.value = new Date().toLocaleDateString("en-CA");
+
+            if (goal.start_date) {
+                dateInput.min = String(goal.start_date).slice(0, 10);
+            }
+
+            if (endDate) {
+                dateInput.max = String(endDate).slice(0, 10);
+            }
+
+            await loadGoals();
+
+        } catch (error) {
+            console.error("Save contribution error:", error);
+
+            contributionMessage.textContent =
+                error.message || "Could not save contribution.";
+
+            contributionMessage.classList.add("error");
+
+        } finally {
+            addContributionButton.disabled = false;
+        }
+    });
+
     item.append(
         name,
         details,
         progressHeader,
         progressContainer,
         savingsInfo,
-        insight
+        insight,
+        trackButton,
+        progressPanel
     );
 
     return item;
+}
+
+async function loadContributionHistory(
+    goalId,
+    historyList,
+    messageElement
+) {
+    historyList.replaceChildren();
+
+    try {
+        const response = await fetch(
+            `/api/goals/${goalId}/contributions`
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                data.message || "Could not load contribution history."
+            );
+        }
+
+        const contributions = data.contributions || [];
+
+        if (contributions.length === 0) {
+            historyList.textContent =
+                "No contributions have been recorded yet.";
+            return;
+        }
+
+        const total = Number(data.total_contributions) ||
+            contributions.reduce(
+                (sum, contribution) =>
+                    sum + (Number(contribution.amount) || 0),
+                0
+            );
+
+        historyList.appendChild(
+            createElement(
+                "p",
+                "contribution-total",
+                `Total contributions: ${formatMoney(total)}`
+            )
+        );
+
+        contributions.forEach(contribution => {
+            const historyItem = createElement(
+                "div",
+                "contribution-history-item"
+            );
+
+            historyItem.append(
+                createElement(
+                    "span",
+                    "",
+                    formatDate(contribution.contribution_date)
+                ),
+                createElement(
+                    "strong",
+                    "",
+                    formatMoney(contribution.amount)
+                )
+            );
+
+            historyList.appendChild(historyItem);
+        });
+
+    } catch (error) {
+        console.error("Load contribution history error:", error);
+
+        messageElement.textContent =
+            error.message || "Could not load contribution history.";
+
+        messageElement.classList.add("error");
+    }
 }
 
 function displayGoalSummary(goals) {
     const summary = createElement("div", "goals-summary-grid");
 
     const totalSaved = goals.reduce(
-        (total, goal) => total + (Number(goal.current_amount) || 0),
+        (total, goal) => total + getGoalProgress(goal).saved,
         0
     );
 
@@ -243,7 +593,10 @@ function displayGoalSummary(goals) {
     ];
 
     cards.forEach(card => {
-        const summaryCard = createElement("div", "goal-summary-card");
+        const summaryCard = createElement(
+            "div",
+            "goal-summary-card"
+        );
 
         summaryCard.append(
             createElement("h3", "", card.title),
@@ -258,7 +611,10 @@ function displayGoalSummary(goals) {
 
 async function loadGoals() {
     try {
-        const response = await fetch("/api/goals");
+        const response = await fetch("/api/goals", {
+            cache: "no-store"
+        });
+
         const data = await response.json();
 
         if (!response.ok) {
@@ -266,14 +622,16 @@ async function loadGoals() {
                 goalMessage.textContent =
                     "Please log in to view your savings goals.";
 
-                goalsList.innerHTML = "";
+                goalsList.replaceChildren();
                 return;
             }
 
-            throw new Error(data.message || "Could not load savings goals.");
+            throw new Error(
+                data.message || "Could not load savings goals."
+            );
         }
 
-        goalsList.innerHTML = "";
+        goalsList.replaceChildren();
 
         if (!data.goals || data.goals.length === 0) {
             goalsList.textContent = "No savings goals yet.";
@@ -291,9 +649,12 @@ async function loadGoals() {
 
         goalMessage.textContent =
             "Could not load savings goals. Please try again.";
+
+        goalMessage.className = "message error";
     }
 }
 
+// Create a new savings goal
 goalForm.addEventListener("submit", async event => {
     event.preventDefault();
 
@@ -303,10 +664,52 @@ goalForm.addEventListener("submit", async event => {
         goal_name: formData.get("goal_name")?.toString().trim(),
         target_amount: formData.get("target_amount"),
         current_amount: formData.get("current_amount"),
-        target_date: formData.get("target_date") || null
+        start_date: formData.get("start_date"),
+        end_date: formData.get("end_date")
     };
 
     goalMessage.textContent = "";
+    goalMessage.className = "message";
+
+    const targetAmount = Number(goal.target_amount);
+    const startingAmount = Number(goal.current_amount);
+
+    if (!goal.goal_name) {
+        goalMessage.textContent = "Please enter a goal name.";
+        goalMessage.className = "message error";
+        return;
+    }
+
+    if (!Number.isFinite(targetAmount) || targetAmount <= 0) {
+        goalMessage.textContent =
+            "Please enter a target amount greater than zero.";
+        goalMessage.className = "message error";
+        return;
+    }
+
+    if (
+        !Number.isFinite(startingAmount) ||
+        startingAmount < 0
+    ) {
+        goalMessage.textContent =
+            "Please enter a valid starting amount.";
+        goalMessage.className = "message error";
+        return;
+    }
+
+    if (!goal.start_date || !goal.end_date) {
+        goalMessage.textContent =
+            "Please select both a start date and an end date.";
+        goalMessage.className = "message error";
+        return;
+    }
+
+    if (goal.end_date < goal.start_date) {
+        goalMessage.textContent =
+            "The end date cannot be before the start date.";
+        goalMessage.className = "message error";
+        return;
+    }
 
     try {
         const response = await fetch("/api/goals", {
@@ -323,13 +726,18 @@ goalForm.addEventListener("submit", async event => {
             if (response.status === 401) {
                 goalMessage.textContent =
                     "Please log in before saving a goal.";
+                goalMessage.className = "message error";
                 return;
             }
 
-            throw new Error(data.message || "Could not save savings goal.");
+            throw new Error(
+                data.message || "Could not save savings goal."
+            );
         }
 
-        goalMessage.textContent = "Savings goal saved successfully!";
+        goalMessage.textContent =
+            "Savings goal saved successfully!";
+
         goalMessage.className = "message success";
 
         goalForm.reset();
