@@ -272,7 +272,6 @@ function updateTransactionCategories() {
     });
 }
 
-
 if (transactionTypeSelect && transactionCategorySelect) {
     transactionTypeSelect.addEventListener("change", updateTransactionCategories);
     updateTransactionCategories();
@@ -282,6 +281,7 @@ if (transactionTypeSelect && transactionCategorySelect) {
 // Add transaction
 if (transactionForm) {
     transactionForm.addEventListener("submit", async function(event) {
+
         event.preventDefault();
 
         const type = document.getElementById("type").value;
@@ -289,6 +289,9 @@ if (transactionForm) {
         const category = document.getElementById("category").value;
         const amount = Number(document.getElementById("amount").value);
         const date = transactionDateInput.value;
+
+        const message = document.getElementById("transactionMessage");
+        const submitButton = transactionForm.querySelector('button[type="submit"]');
 
         const selectedMonth = monthSelector
             ? monthSelector.value
@@ -302,51 +305,115 @@ if (transactionForm) {
         const lastDate = selectedMonth + "-" +
             String(lastDay).padStart(2, "0");
 
+        // Validate transaction date
         if (!date || date < firstDay || date > lastDate) {
             alert("Please select a transaction date within the selected month.");
             return;
         }
 
+        // Validate amount
+        if (!Number.isFinite(amount) || amount <= 0) {
+            alert("Please enter a valid amount.");
+            return;
+        }
+
+        // Prepare transaction
+        const transaction = {
+            type,
+            description,
+            category,
+            amount,
+            date
+        };
+
+        // Repeat transaction functionality
+        if (repeatTransaction && repeatTransaction.checked) {
+
+            const startMonth = date.slice(0, 7);
+            const endMonth = repeatUntil.value;
+
+            if (
+                !/^202[67]-(0[1-9]|1[0-2])$/.test(endMonth) ||
+                endMonth < startMonth
+            ) {
+                alert("Please select a valid ending month.");
+                return;
+            }
+
+            const [startYear, startMonthNumber] =
+                startMonth.split("-").map(Number);
+
+            const [endYear, endMonthNumber] =
+                endMonth.split("-").map(Number);
+
+            const totalMonths =
+                (endYear - startYear) * 12 +
+                (endMonthNumber - startMonthNumber) + 1;
+
+            // Confirm repeated transactions
+            const confirmed = confirm(
+                "Create " + totalMonths + " transactions?\n\n" +
+                "From: " + startMonth + "\n" +
+                "Until: " + endMonth + "\n" +
+                "Monthly amount: $" + amount.toFixed(2) + "\n" +
+                "Total amount: $" + (amount * totalMonths).toFixed(2)
+            );
+
+            if (!confirmed) {
+                return;
+            }
+
+            transaction.repeatUntil = endMonth;
+        }
+
+        // Prevent double submissions
+        submitButton.disabled = true;
+
         try {
+
             const response = await fetch("/api/transactions", {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json"
                 },
-                body: JSON.stringify({
-                    type: type,
-                    description: description,
-                    category: category,
-                    amount: amount,
-                    date: date
-                })
+                credentials: "same-origin",
+                body: JSON.stringify(transaction)
             });
 
             const data = await response.json();
 
-            const message = document.getElementById("transactionMessage");
-
-            if (!data.success) {
+            if (!response.ok || !data.success) {
                 message.textContent = data.message;
                 message.className = "message error";
                 return;
             }
 
-            message.textContent = "Transaction added successfully.";
+            message.textContent = data.createdCount > 1
+                ? data.createdCount + " transactions added successfully."
+                : "Transaction added successfully.";
+
             message.className = "message success";
 
             transactionForm.reset();
             updateTransactionCategories();
             setDefaultTransactionDate();
+            updateRepeatOptions();
 
-            loadDashboard();
+            await loadDashboard();
 
         } catch (error) {
+
             console.error("Error adding transaction:", error);
+
+            message.textContent = "Could not add transaction.";
+            message.className = "message error";
+
+        } finally {
+
+            submitButton.disabled = false;
         }
     });
 }
-
 
 // Display transaction history
 function displayTransactions(transactions) {

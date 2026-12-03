@@ -64,9 +64,9 @@ let budget = {
 // ==============================
 
 // Add a transaction
-app.post("/api/transactions", async (req, res) => {
-    const { type, description, category, amount, date } = req.body;
-    const userId = req.session.userId;
+app.post("/api/transactions", async (req, res) => {   
+const {type, description, category, amount, date, repeatUntil} = req.body;
+const userId = req.session.userId;
 
     if (!userId) {
         return res.status(401).json({
@@ -116,6 +116,70 @@ app.post("/api/transactions", async (req, res) => {
         });
     }
 
+    // Validate supported transaction years
+if (
+    transactionDate < "2026-01-01" ||
+    transactionDate > "2027-12-31"
+) {
+    return res.status(400).json({
+        success: false,
+        message: "Transaction date must be between 2026 and 2027."
+    });
+}
+
+// Store the original transaction date
+const transactionDates = [transactionDate];
+
+// Generate dates for repeated transactions
+if (repeatUntil !== undefined) {
+
+    const startMonth = transactionDate.slice(0, 7);
+
+    if (
+        typeof repeatUntil !== "string" ||
+        !/^202[67]-(0[1-9]|1[0-2])$/.test(repeatUntil) ||
+        repeatUntil < startMonth
+    ) {
+        return res.status(400).json({
+            success: false,
+            message: "Invalid repeat ending month."
+        });
+    }
+
+    const [startYear, startMonthNumber, originalDay] =
+        transactionDate.split("-").map(Number);
+
+    let year = startYear;
+    let month = startMonthNumber;
+
+    while (true) {
+
+        month++;
+
+        if (month > 12) {
+            month = 1;
+            year++;
+        }
+
+        const currentMonth = year + "-" +
+            String(month).padStart(2, "0");
+
+        if (currentMonth > repeatUntil) {
+            break;
+        }
+
+        // Handle months with fewer days
+        const lastDay = new Date(year, month, 0).getDate();
+
+        const day = Math.min(originalDay, lastDay);
+
+        const newDate = currentMonth + "-" +
+            String(day).padStart(2, "0");
+
+        transactionDates.push(newDate);
+    }
+}
+
     try {
         // Find the selected category
         const [categories] = await db.execute(
@@ -133,24 +197,39 @@ app.post("/api/transactions", async (req, res) => {
             });
         }
 
-        // Save transaction using the selected date
-        const [result] = await db.execute(
-            `INSERT INTO transactions
-                (user_id, type, description, category_id, amount, transaction_date)
-             VALUES (?, ?, ?, ?, ?, ?)`,
-            [
+        // Prepare transaction records for all selected months
+        const transactionValues = transactionDates.map(function(currentDate) {
+
+            return [
                 userId,
                 type,
                 description.trim(),
                 categories[0].category_id,
                 Number(amount),
-                `${transactionDate} 12:00:00`
-            ]
+                `${currentDate} 12:00:00`
+            ];
+        });
+
+        // Generate SQL placeholders
+        const placeholders = transactionValues
+            .map(() => "(?, ?, ?, ?, ?, ?)")
+            .join(", ");
+
+        // Save all transactions in one database operation
+        const [result] = await db.execute(
+            `INSERT INTO transactions
+                (user_id, type, description, category_id,
+                amount, transaction_date)
+            VALUES ${placeholders}`,
+            transactionValues.flat()
         );
 
+        // Return successful response
         res.status(201).json({
             success: true,
-            message: "Transaction saved to MySQL.",
+            message: "Transactions saved to MySQL.",
+            createdCount: result.affectedRows,
+
             transaction: {
                 id: result.insertId,
                 type,
@@ -161,7 +240,8 @@ app.post("/api/transactions", async (req, res) => {
             }
         });
 
-    } catch (error) {
+    }
+     catch (error) {
         console.error("Transaction error:", error.message);
 
         res.status(500).json({
