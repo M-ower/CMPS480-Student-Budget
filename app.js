@@ -370,10 +370,70 @@ function displayTransactions(transactions) {
             row.appendChild(typeCell);
             row.appendChild(amountCell);
 
+            // Individual transaction delete button
+            const actionCell = document.createElement("td");
+
+            const deleteButton = document.createElement("button");
+            deleteButton.type = "button";
+            deleteButton.textContent = "Delete";
+            deleteButton.className = "delete-button";
+
+            deleteButton.addEventListener("click", function() {
+                deleteTransaction(transaction, deleteButton);
+            });
+
+            actionCell.appendChild(deleteButton);
+            row.appendChild(actionCell);
+
             transactionList.appendChild(row);
+            
+
+
         });
 }
 
+// Delete an individual transaction
+async function deleteTransaction(transaction, button) {
+
+    const confirmed = confirm(
+        "Are you sure you want to delete " +
+        transaction.description + " ($" +
+        transaction.amount.toFixed(2) + ")?"
+    );
+
+    if (!confirmed) {
+        return;
+    }
+
+    button.disabled = true;
+
+    try {
+        const response = await fetch(
+            "/api/transactions/" + transaction.id,
+            {
+                method: "DELETE",
+                credentials: "same-origin"
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            throw new Error(
+                data.message || "Could not delete transaction."
+            );
+        }
+
+        await loadDashboard();
+
+    } catch (error) {
+        console.error("Delete transaction error:", error);
+        alert(error.message);
+
+    } finally {
+        button.disabled = false;
+    }
+}
 
 // Filter transactions by type
 if (transactionFilter) {

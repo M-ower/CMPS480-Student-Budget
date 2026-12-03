@@ -239,6 +239,56 @@ app.get("/api/transactions", async (req, res) => {
     }
 });
 
+// Delete an individual transaction
+app.delete("/api/transactions/:id", async (req, res) => {
+    const userId = req.session.userId;
+    const transactionId = Number(req.params.id);
+
+    if (!userId) {
+        return res.status(401).json({
+            success: false,
+            message: "Please log in first."
+        });
+    }
+
+    // Validate transaction ID
+    if (!Number.isSafeInteger(transactionId) || transactionId <= 0) {
+        return res.status(400).json({
+            success: false,
+            message: "Invalid transaction ID."
+        });
+    }
+
+    try {
+        const [result] = await db.execute(
+            `DELETE FROM transactions
+             WHERE transaction_id = ?
+             AND user_id = ?`,
+            [transactionId, userId]
+        );
+
+        if (result.affectedRows === 0) {
+            return res.status(404).json({
+                success: false,
+                message: "Transaction not found."
+            });
+        }
+
+        res.json({
+            success: true,
+            message: "Transaction deleted successfully."
+        });
+
+    } catch (error) {
+        console.error("Delete transaction error:", error.message);
+
+        res.status(500).json({
+            success: false,
+            message: "Could not delete transaction."
+        });
+    }
+});
+
 // Clear transactions for the selected month
 app.delete("/api/transactions", async (req, res) => {
     const userId = req.session.userId;
