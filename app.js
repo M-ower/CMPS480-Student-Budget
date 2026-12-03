@@ -27,6 +27,28 @@ const repeatTransaction = document.getElementById("repeatTransaction");
 const repeatOptions = document.getElementById("repeatOptions");
 const repeatUntil = document.getElementById("repeatUntil");
 
+// Transaction message timer
+let transactionMessageTimer;
+
+function clearTransactionMessage() {
+    clearTimeout(transactionMessageTimer);
+
+    const message = document.getElementById("transactionMessage");
+
+    if (message) {
+        message.textContent = "";
+        message.className = "message";
+    }
+}
+
+function hideTransactionMessage() {
+    clearTimeout(transactionMessageTimer);
+
+    transactionMessageTimer = setTimeout(function() {
+        clearTransactionMessage();
+    }, 10000);
+}
+
 function updateRepeatOptions() {
 
     if (!repeatTransaction || !repeatOptions || !repeatUntil) {
@@ -120,6 +142,7 @@ function setupMonthSelector() {
         monthSelector.addEventListener("change", function() {
 
         if (transactionForm) {
+            clearTransactionMessage();
             setDefaultTransactionDate();
             updateRepeatOptions();
             setDefaultPlannerDate();
@@ -283,6 +306,7 @@ if (transactionForm) {
     transactionForm.addEventListener("submit", async function(event) {
 
         event.preventDefault();
+        clearTransactionMessage();
 
         const type = document.getElementById("type").value;
         const description = document.getElementById("description").value;
@@ -394,6 +418,7 @@ if (transactionForm) {
 
             message.className = "message success";
 
+            hideTransactionMessage();
             transactionForm.reset();
             updateTransactionCategories();
             setDefaultTransactionDate();
@@ -517,7 +542,8 @@ async function deleteTransaction(transaction, button) {
     if (!confirmed) {
         return;
     }
-
+    clearTransactionMessage();
+    
     button.disabled = true;
 
     try {
