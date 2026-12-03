@@ -209,8 +209,38 @@
                 >
 
             </div>
+            <!-- REPEAT TRANSACTION -->
 
+            <div class="repeat-transaction">
 
+                <label class="repeat-label">
+                    <input type="checkbox" id="repeatTransaction">
+                    Repeat Transaction
+                </label>
+
+                <div id="repeatOptions" hidden>
+
+                    <div class="form-group">
+                        <label for="repeatUntil">Repeat Until</label>
+
+                        <input
+                            type="month"
+                            id="repeatUntil"
+                            min="2026-01"
+                            max="2027-12"
+                            disabled
+                        >
+                    </div>
+
+                    <p class="repeat-info">
+                        Add this transaction once per month
+                        until the selected ending month.
+                    </p>
+
+                </div>
+
+            </div>
+            
             <button type="submit" class="primary-button">
                 Add Transaction
             </button>

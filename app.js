@@ -22,6 +22,51 @@ const transactionFilter = document.getElementById("transactionFilter");
 // Dashboard and Budget month selector
 const monthSelector = document.getElementById("monthSelector");
 const transactionDateInput = document.getElementById("transactionDate");
+// Repeat transaction controls
+const repeatTransaction = document.getElementById("repeatTransaction");
+const repeatOptions = document.getElementById("repeatOptions");
+const repeatUntil = document.getElementById("repeatUntil");
+
+function updateRepeatOptions() {
+
+    if (!repeatTransaction || !repeatOptions || !repeatUntil) {
+        return;
+    }
+
+    const enabled = repeatTransaction.checked;
+
+    repeatOptions.hidden = !enabled;
+    repeatUntil.disabled = !enabled;
+    repeatUntil.required = enabled;
+
+    const startMonth = transactionDateInput.value.slice(0, 7);
+
+    repeatUntil.min = startMonth || "2026-01";
+
+    if (enabled && (!repeatUntil.value ||
+        repeatUntil.value < startMonth)) {
+
+        repeatUntil.value = startMonth;
+    }
+
+    if (!enabled) {
+        repeatUntil.value = "";
+    }
+}
+
+// Show or hide repeat options
+if (repeatTransaction && transactionDateInput) {
+
+    repeatTransaction.addEventListener(
+        "change",
+        updateRepeatOptions
+    );
+
+    transactionDateInput.addEventListener(
+        "change",
+        updateRepeatOptions
+    );
+}
 
 // Get current month in local time
 function getCurrentMonth() {
@@ -76,6 +121,7 @@ function setupMonthSelector() {
 
         if (transactionForm) {
             setDefaultTransactionDate();
+            updateRepeatOptions();
             setDefaultPlannerDate();
             loadDashboard();
         }
