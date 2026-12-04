@@ -111,7 +111,7 @@ function showSpendingToast(income, expenses) {
         spendingToast.classList.add("caution");
         toastTitle.textContent = "Spending Caution";
         toastMessage.textContent =
-            `You've used ${((expenses / income) * 100).toFixed(1)}% of your monthly income.`;
+          `You've used ${((expenses / income) * 100).toFixed(1)}% of your monthly income, reaching or exceeding your selected warning threshold of ${savedWarningThreshold}%.`;
     }
 
     spendingToast.hidden = false;
