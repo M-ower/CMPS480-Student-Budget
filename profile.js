@@ -13,6 +13,16 @@ const profileAvatar = document.getElementById("profileAvatar");
 const priorityForm = document.getElementById("priorityForm");
 const prioritySelect = document.getElementById("financialPriority");
 const priorityMessage = document.getElementById("priorityMessage");
+// Notification Preferences
+const notificationForm = document.getElementById("notificationForm");
+const spendingNotifications = document.getElementById("spendingNotifications");
+const warningThreshold = document.getElementById("warningThreshold");
+const notificationMessage = document.getElementById("notificationMessage");
+
+// Saved notification preferences
+let notificationsEnabled = true;
+let savedWarningThreshold = 80;
+let notificationPreferencesLoaded = false;
 
 // Financial Insights
 const insightIncome = document.getElementById("insightIncome");
@@ -77,8 +87,17 @@ function showSpendingToast(income, expenses) {
     // Hide any previous notification
     hideSpendingToast();
 
-    // Only show if expenses reach 80% of income
-    if (income <= 0 || expenses < income * 0.8) return;
+    // Wait until saved preferences are loaded
+    if (!notificationPreferencesLoaded) return;
+
+    // Do not show notifications when there is no income
+    if (income <= 0) return;
+
+    // Respect the user's notification preference
+    if (!notificationsEnabled && expenses <= income) return;
+
+    // Apply the user's saved warning threshold
+    if (expenses < income * (savedWarningThreshold / 100)) return;
 
     spendingToast.classList.remove("warning", "caution");
 
@@ -101,6 +120,7 @@ function showSpendingToast(income, expenses) {
     clearTimeout(toastTimer);
     toastTimer = setTimeout(hideSpendingToast, 10000);
 }
+
 
 function updateProfilePreview() {
     const name = displayNameInput.value.trim();
@@ -350,11 +370,114 @@ priorityForm.addEventListener("submit", async function(event) {
         priorityMessage.style.color = "red";
     }
 });
+// Load saved notification preferences
+async function loadNotificationPreferences() {
+    try {
+        const response = await fetch("/api/profile/notifications");
+
+        if (response.status === 401) {
+            window.location.href = "login.html";
+            return;
+        }
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            throw new Error("Failed to load notification preferences");
+        }
+
+        // Store saved preferences
+        notificationsEnabled = data.spending_notifications;
+        savedWarningThreshold = Number(data.warning_threshold);
+
+        // Update dropdown values
+        spendingNotifications.value =
+            notificationsEnabled ? "1" : "0";
+
+        warningThreshold.value =
+            String(savedWarningThreshold);
+
+        notificationPreferencesLoaded = true;
+
+    } catch (error) {
+        console.error(error);
+
+        notificationMessage.textContent =
+            "Unable to load notification preferences.";
+
+        notificationMessage.style.color = "red";
+    }
+}
+// Save notification preferences to MySQL
+notificationForm.addEventListener("submit", async function(event) {
+    event.preventDefault();
+
+    notificationMessage.textContent = "Saving...";
+    notificationMessage.style.color = "";
+
+    const saveButton =
+        notificationForm.querySelector('button[type="submit"]');
+
+    saveButton.disabled = true;
+
+    try {
+        const response = await fetch("/api/profile/notifications", {
+            method: "PUT",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                spending_notifications:
+                    spendingNotifications.value === "1",
+
+                warning_threshold:
+                    Number(warningThreshold.value)
+            })
+        });
+
+        if (response.status === 401) {
+            window.location.href = "login.html";
+            return;
+        }
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            throw new Error(data.message || "Failed to save preferences");
+        }
+
+        // Update saved notification preferences
+        notificationsEnabled = data.spending_notifications;
+        savedWarningThreshold = Number(data.warning_threshold);
+        notificationPreferencesLoaded = true;
+
+        notificationMessage.textContent =
+            "Notification preferences saved successfully!";
+
+        notificationMessage.style.color = "green";
+
+        // Refresh notifications using the new preferences
+        hideSpendingToast();
+        await loadFinancialInsights();
+
+    } catch (error) {
+        console.error(error);
+
+        notificationMessage.textContent =
+            "Unable to save notification preferences.";
+
+        notificationMessage.style.color = "red";
+
+    } finally {
+        saveButton.disabled = false;
+    }
+});
 
     // Load profile first, then financial insights
     async function initializeProfile() {
         setupProfileMonthSelector();
         await loadProfile();
+         await loadNotificationPreferences();
         await loadFinancialInsights();
 
 }
