@@ -1418,6 +1418,119 @@ app.put("/api/profile/priority", async (req, res) => {
 });
 
 // ==============================
+// NOTIFICATION PREFERENCES
+// ==============================
+
+// Get the logged-in user's notification preferences
+app.get("/api/profile/notifications", async (req, res) => {
+    const userId = req.session.userId;
+
+    if (!userId) {
+        return res.status(401).json({
+            success: false,
+            message: "Please log in first."
+        });
+    }
+
+    try {
+        const [rows] = await db.execute(
+            `SELECT spending_notifications, warning_threshold
+             FROM user
+             WHERE user_id = ?`,
+            [userId]
+        );
+
+        if (rows.length === 0) {
+            return res.status(404).json({
+                success: false,
+                message: "User not found."
+            });
+        }
+
+        res.json({
+            success: true,
+            spending_notifications:
+                Number(rows[0].spending_notifications) === 1,
+            warning_threshold:
+                Number(rows[0].warning_threshold)
+        });
+
+    } catch (error) {
+        console.error("Load notification preferences error:", error.message);
+
+        res.status(500).json({
+            success: false,
+            message: "Could not load notification preferences."
+        });
+    }
+});
+
+
+// Save the logged-in user's notification preferences
+app.put("/api/profile/notifications", async (req, res) => {
+    const userId = req.session.userId;
+
+    if (!userId) {
+        return res.status(401).json({
+            success: false,
+            message: "Please log in first."
+        });
+    }
+
+    const {
+        spending_notifications,
+        warning_threshold
+    } = req.body || {};
+
+    // Validate notification preferences
+    if (
+        typeof spending_notifications !== "boolean" ||
+        ![70, 80, 90].includes(warning_threshold)
+    ) {
+        return res.status(400).json({
+            success: false,
+            message: "Invalid notification preferences."
+        });
+    }
+
+    try {
+        const [result] = await db.execute(
+            `UPDATE user
+             SET spending_notifications = ?,
+                 warning_threshold = ?
+             WHERE user_id = ?`,
+            [
+                spending_notifications ? 1 : 0,
+                warning_threshold,
+                userId
+            ]
+        );
+
+        if (result.affectedRows === 0) {
+            return res.status(404).json({
+                success: false,
+                message: "User not found."
+            });
+        }
+
+        res.json({
+            success: true,
+            message: "Notification preferences saved successfully.",
+            spending_notifications,
+            warning_threshold
+        });
+
+    } catch (error) {
+        console.error("Save notification preferences error:", error.message);
+
+        res.status(500).json({
+            success: false,
+            message: "Could not save notification preferences."
+        });
+    }
+});
+
+// ==============================
 // START SERVER
 // ==============================
 
