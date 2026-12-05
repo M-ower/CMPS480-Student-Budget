@@ -874,7 +874,22 @@ async function loadBudgetPage() {
 // ============================================
 // ANALYTICS PAGE
 // ============================================
+function updateCategoryHeading(selectedMonth) {
+    const heading = document.getElementById("categoryHeading");
 
+    if (!heading || !selectedMonth) {
+        return;
+    }
+
+    const date = new Date(selectedMonth + "-01T12:00:00");
+
+    const monthName = date.toLocaleDateString("en-US", {
+        month: "long",
+        year: "numeric"
+    });
+
+    heading.textContent = "Expenses by Category – " + monthName;
+}
 async function loadAnalytics() {
     const categoryList = document.getElementById("categoryList");
 
@@ -886,7 +901,8 @@ async function loadAnalytics() {
         const selectedMonth = monthSelector
         ? monthSelector.value
         : getCurrentMonth();
-    
+        updateCategoryHeading(selectedMonth);
+
     const response = await fetch(
         `/api/analytics?month=${encodeURIComponent(selectedMonth)}`,
         {

@@ -57,13 +57,9 @@
 
 <main class="container">
 
-<section class="welcome-section">
     <section class="welcome-section">
 
-        <div class="month-selector">
-            <label for="monthSelector">Select Month:</label>
-            <select id="monthSelector"></select>
-        </div>
+    
     <h2>Spending Analytics</h2>
 
     <p>
@@ -119,6 +115,23 @@
 
     <div id="yearlyAnalysisText" class="yearly-analysis-text">
         Select a year to view your financial analysis.
+    </div>
+
+</section>
+
+<!-- MONTHLY ANALYSIS -->
+
+<section class="content-card">
+
+    <h2 class="section-heading">Monthly Analysis</h2>
+
+    <p class="section-description">
+        Review your income, expenses, and budget for the selected month.
+    </p>
+
+    <div class="month-selector">
+        <label for="monthSelector">Select Month:</label>
+        <select id="monthSelector"></select>
     </div>
 
 </section>
@@ -185,7 +198,7 @@
 
         <div>
 
-            <h2>Expenses by Category</h2>
+            <h2 id="categoryHeading">Expenses by Category</h2>
 
             <p>
                 See how much you are spending in each category and identify

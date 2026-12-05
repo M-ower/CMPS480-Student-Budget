@@ -1490,7 +1490,9 @@ textarea:focus {
 
 #logoutButton:hover {
     background-color: #b91c1c;
+}
 
+/* Highest Spending Category */
 /* Highest Spending Category */
 .highest-category-card {
     background-color: #ffffff;
@@ -1591,7 +1593,7 @@ textarea:focus {
     .pie-chart-legend {
         width: 100%;
     }
-}}
+}
 
 
 /* Profile spendings notification */
@@ -1859,4 +1861,73 @@ MULTI-MONTH SAVINGS TRACKING
 .primary-button:disabled {
     opacity: 0.6;
     cursor: not-allowed;
+}
+
+/* Yearly Analytics Chart */
+
+.yearly-chart {
+    width: 100%;
+    margin-top: 20px;
+}
+
+.yearly-chart-legend {
+    display: flex;
+    justify-content: center;
+    gap: 24px;
+    margin-bottom: 20px;
+}
+
+.yearly-chart-months {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+}
+
+.yearly-chart-month {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 0;
+}
+
+.yearly-chart-bars {
+    height: 200px;
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+    gap: 4px;
+}
+
+.yearly-bar {
+    display: block;
+    width: 12px;
+    max-width: 45%;
+    border-radius: 5px 5px 0 0;
+    transition: height 0.3s ease;
+}
+
+.yearly-chart-month span {
+    margin-top: 8px;
+    font-size: 12px;
+}
+
+@media (max-width: 700px) {
+    .yearly-chart-months {
+        gap: 3px;
+    }
+
+    .yearly-chart-bars {
+        height: 150px;
+        gap: 2px;
+    }
+
+    .yearly-bar {
+        width: 7px;
+    }
+
+    .yearly-chart-month span {
+        font-size: 9px;
+    }
 }
