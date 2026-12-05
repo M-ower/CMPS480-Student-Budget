@@ -1057,6 +1057,104 @@ app.get("/api/analytics", async (req, res) => {
 
 
 // ==============================
+// YEARLY ANALYTICS
+// ==============================
+
+app.get("/api/analytics/yearly", async (req, res) => {
+    const userId = req.session.userId;
+
+    if (!userId) {
+        return res.status(401).json({
+            success: false,
+            message: "Please log in first."
+        });
+    }
+
+    const year = req.query.year;
+
+    // Only allow 2026 and 2027
+    if (!["2026", "2027"].includes(year)) {
+        return res.status(400).json({
+            success: false,
+            message: "Please select a valid year."
+        });
+    }
+
+    const startDate = `${year}-01-01`;
+    const endDate = `${Number(year) + 1}-01-01`;
+
+    try {
+        // Get yearly income and expenses by month
+        const [monthlyRows] = await db.execute(
+            `SELECT
+                MONTH(transaction_date) AS month,
+                COALESCE(SUM(
+                    CASE WHEN LOWER(type) = 'income'
+                    THEN amount ELSE 0 END
+                ), 0) AS income,
+                COALESCE(SUM(
+                    CASE WHEN LOWER(type) = 'expense'
+                    THEN amount ELSE 0 END
+                ), 0) AS expenses
+             FROM transactions
+             WHERE user_id = ?
+               AND transaction_date >= ?
+               AND transaction_date < ?
+             GROUP BY MONTH(transaction_date)
+             ORDER BY MONTH(transaction_date)`,
+            [userId, startDate, endDate]
+        );
+
+        // Create all 12 months, including months with no transactions
+        const monthlyData = Array.from(
+            { length: 12 },
+            (_, index) => ({
+                month: index + 1,
+                income: 0,
+                expenses: 0
+            })
+        );
+
+        monthlyRows.forEach(row => {
+            const monthIndex = Number(row.month) - 1;
+
+            monthlyData[monthIndex].income = Number(row.income);
+            monthlyData[monthIndex].expenses = Number(row.expenses);
+        });
+
+        // Calculate yearly totals from the monthly data
+        const income = monthlyData.reduce(
+            (total, month) => total + month.income,
+            0
+        );
+
+        const expenses = monthlyData.reduce(
+            (total, month) => total + month.expenses,
+            0
+        );
+
+        res.json({
+            success: true,
+            year: Number(year),
+            analytics: {
+                income,
+                expenses,
+                balance: income - expenses,
+                monthlyData
+            }
+        });
+
+    } catch (error) {
+        console.error("Yearly analytics error:", error.message);
+
+        res.status(500).json({
+            success: false,
+            message: "Could not load yearly analytics."
+        });
+    }
+});
+
+// ==============================
 // LOGIN
 // ==============================
 

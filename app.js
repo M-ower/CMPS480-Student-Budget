@@ -21,6 +21,7 @@ const transactionFilter = document.getElementById("transactionFilter");
 
 // Dashboard and Budget month selector
 const monthSelector = document.getElementById("monthSelector");
+const yearSelector = document.getElementById("yearSelector");
 const transactionDateInput = document.getElementById("transactionDate");
 // Repeat transaction controls
 const repeatTransaction = document.getElementById("repeatTransaction");
@@ -1164,7 +1165,126 @@ function displayCategories(categories, totalExpenses) {
     }
 }
 
+// ==============================
+// YEARLY ANALYTICS
+// ==============================
 
+async function loadYearlyAnalytics() {
+    if (!yearSelector) return;
+
+    const selectedYear = yearSelector.value;
+    const analysisText = document.getElementById("yearlyAnalysisText");
+    const chart = document.getElementById("yearlyChart");
+    
+    if (!analysisText || !chart) return;
+    try {
+        const response = await fetch(
+            `/api/analytics/yearly?year=${encodeURIComponent(selectedYear)}`,
+            { credentials: "same-origin" }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            throw new Error(data.message || "Could not load yearly analytics.");
+        }
+
+        // Update yearly summary cards
+        document.getElementById("yearlyIncome").textContent =
+            formatMoney(data.analytics.income);
+
+        document.getElementById("yearlyExpenses").textContent =
+            formatMoney(data.analytics.expenses);
+
+        document.getElementById("yearlyBalance").textContent =
+            formatMoney(data.analytics.balance);
+
+        // Build the monthly comparison chart
+
+        const months = [
+            "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+            "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+        ];
+
+        const monthlyData = data.analytics.monthlyData;
+        const maxValue = Math.max(
+            ...monthlyData.map(month =>
+                Math.max(Number(month.income), Number(month.expenses))
+            ),
+            1
+        );
+
+        chart.innerHTML = `
+            <div class="yearly-chart-legend">
+                <span>🟢 Income</span>
+                <span>🔴 Expenses</span>
+            </div>
+
+            <div class="yearly-chart-months">
+                ${monthlyData.map((month, index) => {
+                    const incomeHeight =
+                        (Number(month.income) / maxValue) * 100;
+
+                    const expenseHeight =
+                        (Number(month.expenses) / maxValue) * 100;
+
+                    return `
+                        <div class="yearly-chart-month">
+                            <div class="yearly-chart-bars">
+                                <div
+                                    class="yearly-bar income-bar"
+                                    style="height: ${incomeHeight}%"
+                                    title="Income: ${formatMoney(month.income)}">
+                                </div>
+
+                                <div
+                                    class="yearly-bar expense-bar"
+                                    style="height: ${expenseHeight}%"
+                                    title="Expenses: ${formatMoney(month.expenses)}">
+                                </div>
+                            </div>
+
+                            <span>${months[index]}</span>
+                        </div>
+                    `;
+                }).join("")}
+            </div>
+        `;
+
+        // Generate a short analysis
+
+        if (Number(data.analytics.income) === 0 &&
+            Number(data.analytics.expenses) === 0) {
+            analysisText.textContent =
+                `No transactions have been recorded for ${selectedYear} yet.`;
+        } else {
+            const highestIncomeMonth = monthlyData.reduce(
+                (highest, month) =>
+                    Number(month.income) > Number(highest.income)
+                        ? month
+                        : highest
+            );
+
+            const highestExpenseMonth = monthlyData.reduce(
+                (highest, month) =>
+                    Number(month.expenses) > Number(highest.expenses)
+                        ? month
+                        : highest
+            );
+
+            analysisText.textContent =
+                `In ${selectedYear}, your highest income was in ${months[highestIncomeMonth.month - 1]}, ` +
+                `while your highest expenses were in ${months[highestExpenseMonth.month - 1]}. ` +
+                `Your yearly balance is ${formatMoney(data.analytics.balance)}.`;
+        }
+
+    } catch (error) {
+        console.error("Yearly analytics error:", error);
+
+        analysisText.textContent =
+        "Unable to load yearly analysis. Please try again.";
+    }
+}
 // ============================================
 // LOGIN
 // ============================================
@@ -1360,4 +1480,10 @@ if (budgetForm) {
 // Analytics page startup
 if (document.getElementById("categoryList")) {
     loadAnalytics();
+}
+
+// Yearly analytics startup
+if (yearSelector) {
+    yearSelector.addEventListener("change", loadYearlyAnalytics);
+    loadYearlyAnalytics();
 }
