@@ -1877,6 +1877,14 @@ MULTI-MONTH SAVINGS TRACKING
     margin-bottom: 20px;
 }
 
+.yearly-chart-legend .income-color {
+    background-color: #2563eb;
+}
+
+.yearly-chart-legend .expense-color {
+    background-color: #f59e0b;
+}
+
 .yearly-chart-months {
     display: grid;
     grid-template-columns: repeat(12, minmax(0, 1fr));
@@ -1930,4 +1938,14 @@ MULTI-MONTH SAVINGS TRACKING
     .yearly-chart-month span {
         font-size: 9px;
     }
+}
+
+/* Yearly Analysis Message */
+
+#yearlyAnalysisText {
+    margin-top: 24px;
+    padding: 12px 16px;
+    background-color: #f8fafc;
+    border-radius: 8px;
+    line-height: 1.6;
 }

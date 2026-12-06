@@ -1231,10 +1231,16 @@ async function loadYearlyAnalytics() {
         );
 
         chart.innerHTML = `
-            <div class="yearly-chart-legend">
-                <span>🟢 Income</span>
-                <span>🔴 Expenses</span>
-            </div>
+          <div class="yearly-chart-legend">
+    <span class="yearly-legend-item">
+        <span class="yearly-legend-color income-color"></span>
+        Income
+    </span>
+    <span class="yearly-legend-item">
+        <span class="yearly-legend-color expense-color"></span>
+        Expenses
+    </span>
+</div>
 
             <div class="yearly-chart-months">
                 ${monthlyData.map((month, index) => {
