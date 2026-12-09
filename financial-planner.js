@@ -415,11 +415,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
             const data = await response.json();
 
-            if (!response.ok || !data.success) {
+           if (!response.ok || !data.success) {
                 throw new Error(data.message || "Could not save transaction.");
             }
-
-            alert("Transaction added successfully!");
 
             form.reset();
             setDefaultPlannerDate();
@@ -429,12 +427,24 @@ document.addEventListener("DOMContentLoaded", () => {
 
             await loadDashboard(true);
 
-        } catch (error) {
-            console.error("Planner save error:", error);
-            alert(error.message || "Could not save transaction.");
-        } finally {
-            confirmButton.disabled = false;
-        }
+            // Display success message for 10 seconds
+            showDashboardMessage(
+                "plannerMessage",
+                "Transaction added successfully."
+            );
+
+            } catch (error) {
+                console.error("Planner save error:", error);
+
+                showDashboardMessage(
+                    "plannerMessage",
+                    error.message || "Could not save transaction.",
+                    "error"
+                );
+
+            } finally {
+                confirmButton.disabled = false;
+            }
     });
 
         monthSelector?.addEventListener("change", () => {
