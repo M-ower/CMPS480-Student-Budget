@@ -31,11 +31,19 @@ app.use(session({
     }
 }));
 
-// Protect Dashboard access
-app.get(["/", "/index.html"], (req, res, next) => {
+// Protect all pages that require authentication
+app.get([
+    "/",
+    "/index.html",
+    "/budget.html",
+    "/goals.html",
+    "/analytics.html",
+    "/profile.html"
+], (req, res, next) => {
 
     res.setHeader("Cache-Control", "no-store");
 
+    // Redirect users who are not logged in
     if (!req.session.userId) {
         return res.redirect("/login.html");
     }
