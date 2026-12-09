@@ -21,6 +21,7 @@
 </header>
 
 <main class="login-container">
+
     <section class="login-card">
 
         <div class="login-title">
@@ -33,17 +34,38 @@
 
             <div class="form-group">
                 <label for="firstName">First Name</label>
-                <input type="text" id="firstName" required>
+                <input
+                    type="text"
+                    id="firstName"
+                    placeholder="Enter your first name"
+                    autocomplete="given-name"
+                    maxlength="100"
+                    required
+                >
             </div>
 
             <div class="form-group">
                 <label for="lastName">Last Name</label>
-                <input type="text" id="lastName" required>
+                <input
+                    type="text"
+                    id="lastName"
+                    placeholder="Enter your last name"
+                    autocomplete="family-name"
+                    maxlength="100"
+                    required
+                >
             </div>
 
             <div class="form-group">
                 <label for="registerEmail">Email</label>
-                <input type="email" id="registerEmail" required>
+                <input
+                    type="email"
+                    id="registerEmail"
+                    placeholder="student@email.com"
+                    autocomplete="username"
+                    maxlength="254"
+                    required
+                >
             </div>
 
             <div class="form-group">
@@ -51,9 +73,16 @@
                 <input
                     type="password"
                     id="registerPassword"
+                    placeholder="Create your password"
+                    autocomplete="new-password"
                     minlength="12"
+                    aria-describedby="passwordRequirement"
                     required
                 >
+
+                <small id="passwordRequirement" class="password-requirement">
+                    Password must contain at least 12 characters.
+                </small>
             </div>
 
             <button type="submit" class="primary-button">
@@ -62,7 +91,7 @@
 
         </form>
 
-        <p id="registerMessage" class="message"></p>
+        <p id="registerMessage" class="message" aria-live="polite"></p>
 
         <div class="login-footer">
             <p>Already have an account?</p>
@@ -70,6 +99,7 @@
         </div>
 
     </section>
+
 </main>
 
 <footer>

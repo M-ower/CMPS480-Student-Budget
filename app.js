@@ -1317,8 +1317,33 @@ if (loginForm) {
     loginForm.addEventListener("submit", async function(event) {
         event.preventDefault();
 
-        const email = document.getElementById("email").value;
+        const email = document.getElementById("email")
+            .value.trim().toLowerCase();
+
         const password = document.getElementById("password").value;
+
+        const message = document.getElementById("loginMessage");
+
+        const submitButton = loginForm.querySelector(
+            'button[type="submit"]'
+        );
+
+        // Clear previous messages
+        message.textContent = "";
+        message.className = "message";
+
+        // Validate required information
+        if (!email || !password) {
+            message.textContent = "Please enter your email and password.";
+            message.className = "message error";
+            return;
+        }
+
+        // Prevent duplicate login requests
+        submitButton.disabled = true;
+        submitButton.textContent = "Logging in...";
+
+        let loginSuccessful = false;
 
         try {
             const response = await fetch("/api/login", {
@@ -1335,30 +1360,47 @@ if (loginForm) {
 
             const data = await response.json();
 
-            const message = document.getElementById("loginMessage");
+            if (response.ok && data.success) {
 
-            if (data.success) {
+                loginSuccessful = true;
+
                 message.textContent = "Login successful. Welcome!";
                 message.className = "message success";
 
                 setTimeout(function() {
-                    window.location.href = "index.html";
+                    window.location.replace("index.html");
                 }, 1000);
 
             } else {
-                message.textContent = data.message;
+
+                message.textContent =
+                    data.message || "Unable to log in.";
+
                 message.className = "message error";
             }
 
         } catch (error) {
+
             console.error("Login error:", error);
+
+            message.textContent =
+                "Unable to connect to the server. Please try again.";
+
+            message.className = "message error";
+
+        } finally {
+
+            if (!loginSuccessful) {
+                submitButton.disabled = false;
+                submitButton.textContent = "Login";
+            }
         }
     });
 }
 
 
 // ============================================
-// REGISTER NEW USER (Login page)
+// REGISTER NEW USER
 // ============================================
 
 const registerForm = document.getElementById("registerForm");
@@ -1369,9 +1411,43 @@ if (registerForm) {
 
         const firstName = document.getElementById("firstName").value.trim();
         const lastName = document.getElementById("lastName").value.trim();
-        const email = document.getElementById("registerEmail").value.trim();
+
+        const email = document.getElementById("registerEmail")
+            .value.trim().toLowerCase();
+
         const password = document.getElementById("registerPassword").value;
+
         const message = document.getElementById("registerMessage");
+
+        const submitButton = registerForm.querySelector(
+            'button[type="submit"]'
+        );
+
+        // Clear previous messages
+        message.textContent = "";
+        message.className = "message";
+
+        // Validate required information
+        if (!firstName || !lastName || !email || !password) {
+            message.textContent = "Please complete all required fields.";
+            message.className = "message error";
+            return;
+        }
+
+        // Validate password length
+        if (password.length < 12) {
+            message.textContent =
+                "Password must contain at least 12 characters.";
+
+            message.className = "message error";
+            return;
+        }
+
+        // Prevent duplicate registration requests
+        submitButton.disabled = true;
+        submitButton.textContent = "Creating Account...";
+
+        let registrationSuccessful = false;
 
         try {
             const response = await fetch("/api/register", {
@@ -1389,23 +1465,44 @@ if (registerForm) {
 
             const data = await response.json();
 
-            message.textContent = data.message;
-            message.className = data.success
-                ? "message success"
-                : "message error";
+            if (response.ok && data.success) {
 
-            if (data.success) {
+                registrationSuccessful = true;
+
+                message.textContent =
+                    "Account created successfully! Redirecting to login...";
+
+                message.className = "message success";
+
                 registerForm.reset();
 
                 setTimeout(function() {
-                    window.location.href = "login.html";
+                    window.location.replace("login.html");
                 }, 1500);
+
+            } else {
+
+                message.textContent =
+                    data.message || "Could not create account.";
+
+                message.className = "message error";
             }
 
         } catch (error) {
+
             console.error("Registration error:", error);
-            message.textContent = "Could not create account.";
+
+            message.textContent =
+                "Unable to connect to the server. Please try again.";
+
             message.className = "message error";
+
+        } finally {
+
+            if (!registrationSuccessful) {
+                submitButton.disabled = false;
+                submitButton.textContent = "Create Account";
+            }
         }
     });
 }

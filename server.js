@@ -31,6 +31,18 @@ app.use(session({
     }
 }));
 
+// Protect Dashboard access
+app.get(["/", "/index.html"], (req, res, next) => {
+
+    res.setHeader("Cache-Control", "no-store");
+
+    if (!req.session.userId) {
+        return res.redirect("/login.html");
+    }
+
+    next();
+});
+
 // Serve the HTML, CSS, and JavaScript files
 app.use(express.static(__dirname));
 
@@ -1176,7 +1188,7 @@ app.post("/api/login", async (req, res) => {
     try {
         const [users] = await db.execute(
             "SELECT user_id, email, password_hash FROM user WHERE email = ?",
-            [email.trim()]
+            [email.trim().toLowerCase()]
         );
 
         if (users.length === 0) {

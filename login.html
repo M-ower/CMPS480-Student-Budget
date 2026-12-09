@@ -1,89 +1,59 @@
+
 <!DOCTYPE html>
 <html lang="en">
 
 <head>
-
     <meta charset="UTF-8">
-
-    <meta
-        name="viewport"
-        content="width=device-width, initial-scale=1.0"
-    >
-
-    <title>Student Login</title>
-
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Login - Student Budget Tracker</title>
     <link rel="stylesheet" href="style.css">
-
 </head>
-
 
 <body class="login-page">
 
 <header class="main-header">
-
     <div class="header-content">
-
         <div>
-
             <h1>Student Budget Tracker</h1>
-
             <p>Manage your student budget in one place.</p>
-
         </div>
-
     </div>
-
 </header>
-
 
 <main class="login-container">
 
     <section class="login-card">
 
         <div class="login-title">
-
-            <div class="login-icon">
-                $
-            </div>
-
+            <div class="login-icon">$</div>
             <h2>Student Login</h2>
-
-            <p>
-                Sign in to access your budget tracker.
-            </p>
-
+            <p>Sign in to access your budget tracker.</p>
         </div>
-
 
         <form id="loginForm">
 
             <div class="form-group">
-
                 <label for="email">Email</label>
-
                 <input
                     type="email"
                     id="email"
                     placeholder="student@email.com"
+                    autocomplete="username"
+                    maxlength="254"
                     required
                 >
-
             </div>
 
-
             <div class="form-group">
-
                 <label for="password">Password</label>
-
                 <input
                     type="password"
                     id="password"
                     placeholder="Enter your password"
+                    autocomplete="current-password"
                     required
                 >
-
             </div>
-
 
             <button type="submit" class="primary-button">
                 Login
@@ -91,40 +61,20 @@
 
         </form>
 
+        <p id="loginMessage" class="message" aria-live="polite"></p>
 
-        <p id="loginMessage" class="message"></p>
-        <p>
-            Enter your email that you used to set up the 
-            account in the email box. Then enter the password
-            you used in the password box. If your email
-            and password are correct, you will then gain 
-            access to your finances
-        </p>
-        <p>
-        <strong>Ex.</strong> You chose "12345" to be your password
-        and inputted "12345", your access would then be granted.
-        </p>
         <div class="login-footer">
-
             <p>Don't have an account?</p>
-
-            <a href="register.html">
-            Create Account
-            </a>
-
+            <a href="register.html">Create Account</a>
         </div>
 
     </section>
 
 </main>
 
-
 <footer>
-
     <p>Student Budget Tracker &copy; 2026</p>
-
 </footer>
-
 
 <script src="app.js"></script>
 
