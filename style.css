@@ -1956,3 +1956,15 @@ MULTI-MONTH SAVINGS TRACKING
     font-size: 13px;
     color: #64748b;
 }
+/* Negative Financial Balances */
+
+#balance.negative-balance,
+#plannerProjectedBalance.negative-balance {
+    color: #dc2626;
+}
+/* Dashboard Messages */
+
+#transactionMessage:empty,
+#historyMessage:empty {
+    margin: 0;
+}

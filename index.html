@@ -177,6 +177,7 @@
                     type="text"
                     id="description"
                     placeholder="Example: Groceries"
+                    maxlength="100"
                     required
                 >
 
@@ -248,7 +249,7 @@
         </form>
 
 
-        <p id="transactionMessage" class="message"></p>
+        <p id="transactionMessage" class="message" aria-live="polite"></p>
 
     </section>
 
@@ -311,6 +312,7 @@
                         type="text"
                         id="plannerDescription"
                         placeholder="Example: New Laptop"
+                        maxlength="100"
                         required
                     >
                 </div>
@@ -395,10 +397,10 @@
 
             <div>
 
-                <h2>Recent Transactions</h2>
+                <h2>Transaction History</h2>
 
                 <p>
-                    Your latest income and expenses.
+                    View and manage transactions for the selected month.
                 </p>
 
             </div>
@@ -455,6 +457,8 @@
         <p id="emptyMessage" class="empty-message">
             No transactions have been added yet.
         </p>
+        
+        <p id="historyMessage" class="message" aria-live="polite"></p>
 
     </section>
 

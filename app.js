@@ -160,7 +160,7 @@ function setupMonthSelector() {
 }
 
 
-// Default transaction date to today
+// Default transaction date and restrict selected month
 function setDefaultTransactionDate() {
     if (!transactionDateInput) return;
 
@@ -171,6 +171,15 @@ function setDefaultTransactionDate() {
         : "2026-01";
 
     const currentMonth = getCurrentMonth();
+
+    // Calculate the first and last day of the selected month
+    const [year, month] = selectedMonth.split("-").map(Number);
+    const lastDay = new Date(year, month, 0).getDate();
+
+    transactionDateInput.min = selectedMonth + "-01";
+
+    transactionDateInput.max = selectedMonth + "-" +
+        String(lastDay).padStart(2, "0");
 
     if (selectedMonth === currentMonth) {
         transactionDateInput.value =
@@ -190,6 +199,15 @@ function setDefaultPlannerDate() {
     const selectedMonth = monthSelector.value;
     const currentMonth = getCurrentMonth();
     const today = new Date();
+
+    // Restrict planner date to selected month
+    const [year, month] = selectedMonth.split("-").map(Number);
+    const lastDay = new Date(year, month, 0).getDate();
+
+    plannerDateInput.min = selectedMonth + "-01";
+
+    plannerDateInput.max = selectedMonth + "-" +
+        String(lastDay).padStart(2, "0");
 
     if (selectedMonth === currentMonth) {
         plannerDateInput.value =
@@ -310,7 +328,7 @@ if (transactionForm) {
         clearTransactionMessage();
 
         const type = document.getElementById("type").value;
-        const description = document.getElementById("description").value;
+        const description = document.getElementById("description").value.trim();
         const category = document.getElementById("category").value;
         const amount = Number(document.getElementById("amount").value);
         const date = transactionDateInput.value;
@@ -330,15 +348,30 @@ if (transactionForm) {
         const lastDate = selectedMonth + "-" +
             String(lastDay).padStart(2, "0");
 
+        // Validate transaction description
+        if (!description || description.length > 100) {
+            message.textContent =
+                "Please enter a description between 1 and 100 characters.";
+
+            message.className = "message error";
+            return;
+        }
+        
         // Validate transaction date
         if (!date || date < firstDay || date > lastDate) {
-            alert("Please select a transaction date within the selected month.");
+            message.textContent =
+                "Please select a transaction date within the selected month.";
+
+            message.className = "message error";
             return;
         }
 
         // Validate amount
         if (!Number.isFinite(amount) || amount <= 0) {
-            alert("Please enter a valid amount.");
+            message.textContent =
+                "Please enter a valid amount greater than $0.00.";
+
+            message.className = "message error";
             return;
         }
 
@@ -361,7 +394,8 @@ if (transactionForm) {
                 !/^202[67]-(0[1-9]|1[0-2])$/.test(endMonth) ||
                 endMonth < startMonth
             ) {
-                alert("Please select a valid ending month.");
+                message.textContent = "Please select a valid ending month.";
+                message.className = "message error";
                 return;
             }
 
@@ -451,21 +485,9 @@ function displayTransactions(transactions) {
 
     const emptyMessage = document.getElementById("emptyMessage");
 
-    if (transactions.length === 0) {
-        if (emptyMessage) {
-            emptyMessage.style.display = "block";
-        }
-
-        return;
-    }
-
-    if (emptyMessage) {
-        emptyMessage.style.display = "none";
-    }
-
     const selectedFilter = transactionFilter
-        ? transactionFilter.value
-        : "all";
+    ? transactionFilter.value
+    : "all";
 
     const filteredTransactions = transactions.filter(function(transaction) {
         if (selectedFilter === "all") {
@@ -475,10 +497,31 @@ function displayTransactions(transactions) {
         return transaction.type === selectedFilter;
     });
 
-    filteredTransactions
-        .slice()
-        .reverse()
-        .forEach(function(transaction) {
+    // Display an appropriate message when no transactions match
+    if (filteredTransactions.length === 0) {
+        if (emptyMessage) {
+            emptyMessage.style.display = "block";
+
+            if (selectedFilter === "income") {
+                emptyMessage.textContent =
+                    "No income transactions for the selected month.";
+            } else if (selectedFilter === "expense") {
+                emptyMessage.textContent =
+                    "No expense transactions for the selected month.";
+            } else {
+                emptyMessage.textContent =
+                    "No transactions have been added for the selected month.";
+            }
+        }
+
+        return;
+    }
+
+    if (emptyMessage) {
+        emptyMessage.style.display = "none";
+    }
+
+    filteredTransactions.forEach(function(transaction) {
             const row = document.createElement("tr");
 
             const dateCell = document.createElement("td");
@@ -495,7 +538,7 @@ function displayTransactions(transactions) {
                 transaction.type === "income" ? "Income" : "Expense";
 
             const amountCell = document.createElement("td");
-            amountCell.textContent = "$" + transaction.amount.toFixed(2);
+            amountCell.textContent = formatMoney(transaction.amount);
 
             if (transaction.type === "income") {
                 amountCell.classList.add("income-text");
@@ -612,7 +655,12 @@ function updateDashboardSummary(transactions, monthlyBudget) {
     }
 
     if (balanceDisplay) {
-        balanceDisplay.textContent = formatMoney(balance);
+    balanceDisplay.textContent = formatMoney(balance);
+
+    balanceDisplay.classList.toggle(
+        "negative-balance",
+        balance < 0
+    );
     }
 
     if (budgetDisplay) {
@@ -1570,7 +1618,10 @@ function updateBudgetProgress(
 // ============================================
 
 function formatMoney(amount) {
-    return "$" + Number(amount).toFixed(2);
+    return Number(amount).toLocaleString("en-US", {
+        style: "currency",
+        currency: "USD"
+    });
 }
 
 
