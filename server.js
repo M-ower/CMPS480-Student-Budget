@@ -51,8 +51,35 @@ app.get([
     next();
 });
 
-// Serve the HTML, CSS, and JavaScript files
-app.use(express.static(__dirname));
+// Allow only necessary frontend files
+const allowedFiles = [
+    "index.html",
+    "login.html",
+    "register.html",
+    "budget.html",
+    "analytics.html",
+    "goals.html",
+    "profile.html",
+    "style.css",
+    "app.js",
+    "financial-planner.js",
+    "profile.js",
+    "goals.js"
+];
+
+app.use((req, res, next) => {
+    const file = req.path === "/"
+        ? "index.html"
+        : req.path.substring(1);
+
+    if (allowedFiles.includes(file)) {
+        return res.sendFile(file, {
+            root: __dirname
+        });
+    }
+
+    next();
+});
 
 // Temporary database connection test
 app.get("/api/db-status", async (req, res) => {
