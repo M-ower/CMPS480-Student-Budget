@@ -50,6 +50,25 @@ function hideTransactionMessage() {
     }, 10000);
 }
 
+// Dashboard action notifications
+const dashboardMessageTimers = {};
+
+function showDashboardMessage(elementId, text, type = "success") {
+    const message = document.getElementById(elementId);
+
+    if (!message) return;
+
+    clearTimeout(dashboardMessageTimers[elementId]);
+
+    message.textContent = text;
+    message.className = "message " + type;
+
+    dashboardMessageTimers[elementId] = setTimeout(function() {
+        message.textContent = "";
+        message.className = "message";
+    }, 10000);
+}
+
 function updateRepeatOptions() {
 
     if (!repeatTransaction || !repeatOptions || !repeatUntil) {
@@ -609,14 +628,24 @@ async function deleteTransaction(transaction, button) {
 
         await loadDashboard();
 
-    } catch (error) {
-        console.error("Delete transaction error:", error);
-        alert(error.message);
+        showDashboardMessage(
+            "historyMessage",
+            "Transaction deleted successfully."
+        );
 
-    } finally {
-        button.disabled = false;
+        } catch (error) {
+            console.error("Delete transaction error:", error);
+
+            showDashboardMessage(
+                "historyMessage",
+                error.message || "Could not delete transaction.",
+                "error"
+            );
+
+        } finally {
+            button.disabled = false;
+        }
     }
-}
 
 // Filter transactions by type
 if (transactionFilter) {
@@ -704,13 +733,20 @@ if (clearHistoryButton) {
                 );
             }
 
-            alert("Transactions for " + month + " were cleared successfully.");
+        await loadDashboard();
 
-            await loadDashboard();
+        showDashboardMessage(
+            "historyMessage",
+            "Transactions for " + month + " were cleared successfully."
+        );
 
         } catch (error) {
             console.error("Error clearing history:", error);
-            alert(error.message || "Could not clear transaction history.");
+            showDashboardMessage(
+                "historyMessage",
+                error.message || "Could not clear transaction history.",
+                "error"
+            );
         } finally {
             clearHistoryButton.disabled = false;
         }

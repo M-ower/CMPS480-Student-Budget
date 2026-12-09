@@ -1950,6 +1950,7 @@ MULTI-MONTH SAVINGS TRACKING
     line-height: 1.6;
 }
 /* Registration password requirements */
+
 .password-requirement {
     display: block;
     margin-top: 6px;
@@ -1965,6 +1966,7 @@ MULTI-MONTH SAVINGS TRACKING
 /* Dashboard Messages */
 
 #transactionMessage:empty,
-#historyMessage:empty {
+#historyMessage:empty,
+#plannerMessage:empty {
     margin: 0;
 }
