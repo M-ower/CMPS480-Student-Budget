@@ -1992,3 +1992,9 @@ MULTI-MONTH SAVINGS TRACKING
 .profile-preview-info h3 {
     overflow-wrap: anywhere;
 }
+/* Profile Avatar Customization */
+
+.profile-avatar {
+    color: white;
+    transition: background-color 0.3s ease;
+}

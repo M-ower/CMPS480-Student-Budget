@@ -92,7 +92,7 @@
         <section class="content-card">
             <div class="section-title">
                 <h2>Edit Profile</h2>
-                <p>Customize your display name, image, and bio.</p>
+                <p>Customize your display name, avatar color, and bio.</p>
             </div>
 
             <form id="profileForm" class="transaction-form">
@@ -108,16 +108,18 @@
                     >
                 </div>
 
-                <div class="form-group">
-                    <label for="profile_image">Profile Image URL</label>
-                    <input
-                        type="text"
-                        id="profile_image"
-                        name="profile_image"
-                        maxlength="255"
-                        placeholder="Enter an image URL"
-                    >
-                </div>
+               <div class="form-group">
+                <label for="profile_image">Profile Avatar Color</label>
+
+                <select id="profile_image" name="profile_image">
+                    <option value="#2563eb">Blue</option>
+                    <option value="#16a34a">Green</option>
+                    <option value="#9333ea">Purple</option>
+                    <option value="#ea580c">Orange</option>
+                    <option value="#dc2626">Red</option>
+                    <option value="#334155">Dark Gray</option>
+                </select>
+            </div>
 
                 <div class="form-group profile-full-width">
                     <label for="bio">Bio</label>
@@ -172,7 +174,7 @@
                 <option value="80" selected>80% - Standard Warning</option>
                 <option value="90">90% - Late Warning</option>
             </select>
-            
+
             <small class="profile-help">
             Critical warnings remain active when expenses exceed income.
             </small>

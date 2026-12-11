@@ -160,6 +160,7 @@ function showSpendingToast(income, expenses) {
 function updateProfilePreview() {
     const name = displayNameInput.value.trim();
     const bio = bioInput.value.trim();
+    const color = profileImageInput.value;
 
     previewName.textContent = name || "Your Display Name";
     previewBio.textContent = bio || "Your bio will appear here.";
@@ -167,11 +168,15 @@ function updateProfilePreview() {
     profileInitials.textContent = name
         ? name.charAt(0).toUpperCase()
         : "?";
+
+    // Update avatar color
+    profileAvatar.style.backgroundColor = color || "#2563eb";
 }
 
-// Update preview while typing
-displayNameInput.addEventListener("input", updateProfilePreview);
-bioInput.addEventListener("input", updateProfilePreview);
+    // Update profile preview
+    displayNameInput.addEventListener("input", updateProfilePreview);
+    bioInput.addEventListener("input", updateProfilePreview);
+    profileImageInput.addEventListener("change", updateProfilePreview);
 
 // Load profile from MySQL through the backend
 async function loadProfile() {
@@ -199,7 +204,22 @@ async function loadProfile() {
             profile.email || "Not provided";
 
         displayNameInput.value = profile.display_name || "";
-        profileImageInput.value = profile.profile_image || "";
+        
+        // Load saved avatar color
+        const allowedColors = [
+            "#2563eb",
+            "#16a34a",
+            "#9333ea",
+            "#ea580c",
+            "#dc2626",
+            "#334155"
+        ];
+
+profileImageInput.value =
+    allowedColors.includes(profile.profile_image)
+        ? profile.profile_image
+        : "#2563eb";
+
         bioInput.value = profile.bio || "";
 
         // Load saved financial priority
