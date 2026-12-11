@@ -35,6 +35,30 @@ const personalizedInsight = document.getElementById("personalizedInsight");
 const insightMessage = document.getElementById("insightMessage");
 const profileMonthSelector = document.getElementById("profileMonthSelector");
 
+// Profile action notifications
+const profileMessageTimers = {};
+
+function showProfileMessage(element, text, type = "success") {
+
+    clearTimeout(profileMessageTimers[element.id]);
+
+    element.style.color = "";
+    element.textContent = text;
+    element.className = "message " + type;
+
+    profileMessageTimers[element.id] = setTimeout(function() {
+        element.textContent = "";
+        element.className = "message";
+    }, 10000);
+}
+
+// Format financial amounts
+function formatMoney(amount) {
+    return Number(amount).toLocaleString("en-US", {
+        style: "currency",
+        currency: "USD"
+    });
+}
 
 // Set up January 2026 through December 2027
 function setupProfileMonthSelector() {
@@ -63,7 +87,12 @@ function setupProfileMonthSelector() {
     const selectedMonth =
         `${currentYear}-${String(currentMonth + 1).padStart(2, "0")}`;
 
-    profileMonthSelector.value = selectedMonth;
+    profileMonthSelector.value =
+    profileMonthSelector.querySelector(
+        'option[value="' + selectedMonth + '"]'
+    )
+    ? selectedMonth
+    : "2026-01";
 }
 
 
@@ -90,34 +119,40 @@ function showSpendingToast(income, expenses) {
     // Wait until saved preferences are loaded
     if (!notificationPreferencesLoaded) return;
 
-    // Do not show notifications when there is no income
-    if (income <= 0) return;
-
-    // Respect the user's notification preference
-    if (!notificationsEnabled && expenses <= income) return;
-
-    // Apply the user's saved warning threshold
-    if (expenses < income * (savedWarningThreshold / 100)) return;
+    // Do not show notifications when there are no expenses
+    if (expenses <= 0) return;
 
     spendingToast.classList.remove("warning", "caution");
 
+    // Critical warning when expenses exceed income
     if (expenses > income) {
+
         spendingToast.classList.add("warning");
         toastTitle.textContent = "Spending Warning";
+
         toastMessage.textContent =
-            `Your expenses exceed your income by $${(expenses - income).toFixed(2)} this month.`;
+            `Your expenses exceed your income by ${formatMoney(expenses - income)} this month.`;
 
     } else {
+
+        // Respect the user's notification preferences
+        if (!notificationsEnabled || income <= 0) return;
+
+        const percentage = (expenses / income) * 100;
+
+        // Apply the selected warning threshold
+        if (percentage < savedWarningThreshold) return;
+
         spendingToast.classList.add("caution");
         toastTitle.textContent = "Spending Caution";
+
         toastMessage.textContent =
-          `You've used ${((expenses / income) * 100).toFixed(1)}% of your monthly income, reaching or exceeding your selected warning threshold of ${savedWarningThreshold}%.`;
+            `You've used ${percentage.toFixed(1)}% of your monthly income, reaching or exceeding your selected warning threshold of ${savedWarningThreshold}%.`;
     }
 
     spendingToast.hidden = false;
 
     // Automatically hide after 10 seconds
-    clearTimeout(toastTimer);
     toastTimer = setTimeout(hideSpendingToast, 10000);
 }
 
@@ -230,9 +265,9 @@ async function loadFinancialInsights() {
         showSpendingToast(income, expenses);
 
         // Update financial summary
-        insightIncome.textContent = `$${income.toFixed(2)}`;
-        insightExpenses.textContent = `$${expenses.toFixed(2)}`;
-        insightBalance.textContent = `$${balance.toFixed(2)}`;
+        insightIncome.textContent = formatMoney(income);
+        insightExpenses.textContent = formatMoney(expenses);
+        insightBalance.textContent = formatMoney(balance);
 
         insightBalance.style.color =
             balance >= 0 ? "#16a34a" : "#dc2626";
@@ -298,6 +333,8 @@ async function loadFinancialInsights() {
 profileForm.addEventListener("submit", async function(event) {
     event.preventDefault();
 
+    clearTimeout(profileMessageTimers[profileMessage.id]);
+    profileMessage.className = "message";
     profileMessage.textContent = "Saving...";
 
     try {
@@ -322,18 +359,20 @@ profileForm.addEventListener("submit", async function(event) {
             throw new Error("Failed to save profile");
         }
 
-        profileMessage.textContent = "Profile saved successfully!";
+        showProfileMessage(profileMessage, "Profile saved successfully!");
         updateProfilePreview();
 
     } catch (error) {
         console.error(error);
-        profileMessage.textContent = "Unable to save profile.";
+        showProfileMessage(profileMessage, "Unable to save profile.", "error");
     }
 });
 // Save financial preference to MySQL
 priorityForm.addEventListener("submit", async function(event) {
     event.preventDefault();
 
+    clearTimeout(profileMessageTimers[priorityMessage.id]);
+    priorityMessage.className = "message";
     priorityMessage.textContent = "Saving...";
     
     try {
@@ -358,16 +397,14 @@ priorityForm.addEventListener("submit", async function(event) {
             throw new Error(data.message || "Failed to save preference");
         }
 
-        priorityMessage.textContent = "Financial preference saved successfully!";
-        priorityMessage.style.color = "green";
+        showProfileMessage(priorityMessage, "Financial preference saved successfully!");
 
         // Refresh insight after changing financial priority
         await loadFinancialInsights();
 
     } catch (error) {
         console.error(error);
-        priorityMessage.textContent = "Unable to save financial preference.";
-        priorityMessage.style.color = "red";
+        showProfileMessage(priorityMessage, "Unable to save financial preference.", "error");
     }
 });
 // Load saved notification preferences
@@ -412,6 +449,8 @@ async function loadNotificationPreferences() {
 notificationForm.addEventListener("submit", async function(event) {
     event.preventDefault();
 
+    clearTimeout(profileMessageTimers[notificationMessage.id]);
+    notificationMessage.className = "message";
     notificationMessage.textContent = "Saving...";
     notificationMessage.style.color = "";
 
@@ -451,8 +490,7 @@ notificationForm.addEventListener("submit", async function(event) {
         savedWarningThreshold = Number(data.warning_threshold);
         notificationPreferencesLoaded = true;
 
-        notificationMessage.textContent =
-            "Notification preferences saved successfully!";
+        showProfileMessage(notificationMessage, "Notification preferences saved successfully!");
 
         notificationMessage.style.color = "green";
 
@@ -463,10 +501,7 @@ notificationForm.addEventListener("submit", async function(event) {
     } catch (error) {
         console.error(error);
 
-        notificationMessage.textContent =
-            "Unable to save notification preferences.";
-
-        notificationMessage.style.color = "red";
+        showProfileMessage(notificationMessage, "Unable to save notification preferences.", "error");
 
     } finally {
         saveButton.disabled = false;

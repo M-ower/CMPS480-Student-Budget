@@ -1970,3 +1970,33 @@ MULTI-MONTH SAVINGS TRACKING
 #plannerMessage:empty {
     margin: 0;
 }
+/* Final Profile Page Improvements */
+
+#profileMessage:empty,
+#priorityMessage:empty,
+#notificationMessage:empty,
+#insightMessage:empty {
+    margin: 0;
+}
+
+.profile-help {
+    color: #64748b;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.profile-preview-info {
+    min-width: 0;
+}
+
+.profile-preview-info h3 {
+    overflow-wrap: anywhere;
+}
+
+#insightIncome {
+    color: #15803d;
+}
+
+#insightExpenses {
+    color: #dc2626;
+}
