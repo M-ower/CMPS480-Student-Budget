@@ -1,7 +1,7 @@
 # Student Budget Tracker
 
-**CMPS480 Fall 2026 – Final Group Project**
-**Point Park University**  
+**CMPS480 Fall 2026 – Final Group Project - Point Park University**
+
 
 ## Project Overview
 
