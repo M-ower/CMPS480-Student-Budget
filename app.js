@@ -1320,56 +1320,91 @@ async function loadYearlyAnalytics() {
         ];
 
         const monthlyData = data.analytics.monthlyData;
-        const maxValue = Math.max(
+        const highestValue = Math.max(
             ...monthlyData.map(month =>
                 Math.max(Number(month.income), Number(month.expenses))
             ),
             1
         );
 
+        const magnitude = Math.pow(
+            10, Math.floor(Math.log10(highestValue))
+        );
+
+        const step = Math.ceil(
+            highestValue / (4 * magnitude) * 10
+        ) * magnitude / 10;
+
+        const maxValue = step * 4;
+
+        const axisLabels = [
+            maxValue,
+            maxValue * 0.75,
+            maxValue * 0.50,
+            maxValue * 0.25,
+            0
+        ];
+
         chart.innerHTML = `
-          <div class="yearly-chart-legend">
-    <span class="yearly-legend-item">
-        <span class="yearly-legend-color income-color"></span>
-        Income
-    </span>
-    <span class="yearly-legend-item">
-        <span class="yearly-legend-color expense-color"></span>
-        Expenses
-    </span>
-</div>
+            <div class="yearly-chart-legend">
+                <span class="yearly-legend-item">
+                    <span class="yearly-legend-color income-color"></span>
+                    Income
+                </span>
+                <span class="yearly-legend-item">
+                    <span class="yearly-legend-color expense-color"></span>
+                    Expenses
+                </span>
+            </div>
 
-            <div class="yearly-chart-months">
-                ${monthlyData.map((month, index) => {
-                    const incomeHeight =
-                        (Number(month.income) / maxValue) * 100;
+            <div class="yearly-chart-layout">
+                <div class="yearly-chart-axis">
+                    ${axisLabels.map(value => `
+                        <span>${formatMoney(value)}</span>
+                    `).join("")}
+                </div>
 
-                    const expenseHeight =
-                        (Number(month.expenses) / maxValue) * 100;
+                <div class="yearly-chart-plot">
+                    <div class="yearly-chart-gridlines">
+                        <span></span>
+                        <span></span>
+                        <span></span>
+                        <span></span>
+                        <span></span>
+                    </div>
 
-                    return `
-                        <div class="yearly-chart-month">
-                            <div class="yearly-chart-bars">
-                                <div
-                                    class="yearly-bar income-bar"
-                                    style="height: ${incomeHeight}%"
-                                    title="Income: ${formatMoney(month.income)}">
+                    <div class="yearly-chart-months">
+                        ${monthlyData.map((month, index) => {
+                            const incomeHeight =
+                                (Number(month.income) / maxValue) * 100;
+
+                            const expenseHeight =
+                                (Number(month.expenses) / maxValue) * 100;
+
+                            return `
+                                <div class="yearly-chart-month">
+                                    <div class="yearly-chart-bars">
+                                        <div
+                                            class="yearly-bar income-bar"
+                                            style="height: ${incomeHeight}%"
+                                            title="Income: ${formatMoney(month.income)}">
+                                        </div>
+
+                                        <div
+                                            class="yearly-bar expense-bar"
+                                            style="height: ${expenseHeight}%"
+                                            title="Expenses: ${formatMoney(month.expenses)}">
+                                        </div>
+                                    </div>
+
+                                    <span>${months[index]}</span>
                                 </div>
-
-                                <div
-                                    class="yearly-bar expense-bar"
-                                    style="height: ${expenseHeight}%"
-                                    title="Expenses: ${formatMoney(month.expenses)}">
-                                </div>
-                            </div>
-
-                            <span>${months[index]}</span>
-                        </div>
-                    `;
-                }).join("")}
+                            `;
+                        }).join("")}
+                    </div>
+                </div>
             </div>
         `;
-
         // Generate a short analysis
 
         if (Number(data.analytics.income) === 0 &&
@@ -1391,10 +1426,18 @@ async function loadYearlyAnalytics() {
                         : highest
             );
 
-            analysisText.textContent =
-                `In ${selectedYear}, your highest income was in ${months[highestIncomeMonth.month - 1]}, ` +
-                `while your highest expenses were in ${months[highestExpenseMonth.month - 1]}. ` +
-                `Your yearly balance is ${formatMoney(data.analytics.balance)}.`;
+            const incomeMessage = Number(data.analytics.income) > 0
+    ? `Your highest income was in ${months[highestIncomeMonth.month - 1]}.`
+    : "No income was recorded.";
+
+const expenseMessage = Number(data.analytics.expenses) > 0
+    ? `Your highest expenses were in ${months[highestExpenseMonth.month - 1]}.`
+    : "No expenses were recorded.";
+
+analysisText.textContent =
+    `Yearly summary for ${selectedYear}: ${incomeMessage} ` +
+    `${expenseMessage} ` +
+    `Your yearly balance is ${formatMoney(data.analytics.balance)}.`;
         }
 
     } catch (error) {
