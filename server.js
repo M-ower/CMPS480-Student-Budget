@@ -110,10 +110,42 @@ let budget = {
 // TRANSACTIONS - MYSQL
 // ==============================
 
+
+// Validate a transaction date in YYYY-MM-DD format.
+function isValidTransactionDate(date) {
+    if (
+        typeof date !== "string" ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(date)
+    ) {
+        return false;
+    }
+
+    const [year, month, day] = date.split("-").map(Number);
+
+    const parsedDate = new Date(
+        Date.UTC(year, month - 1, day)
+    );
+
+    return (
+        parsedDate.getUTCFullYear() === year &&
+        parsedDate.getUTCMonth() === month - 1 &&
+        parsedDate.getUTCDate() === day
+    );
+}
+
+
 // Add a transaction
-app.post("/api/transactions", async (req, res) => {   
-const {type, description, category, amount, date, repeatUntil} = req.body;
-const userId = req.session.userId;
+app.post("/api/transactions", async (req, res) => {
+    const {
+        type,
+        description,
+        category,
+        amount,
+        date,
+        repeatUntil
+    } = req.body;
+
+    const userId = req.session.userId;
 
     if (!userId) {
         return res.status(401).json({
@@ -127,6 +159,7 @@ const userId = req.session.userId;
         !["income", "expense"].includes(type) ||
         typeof description !== "string" ||
         !description.trim() ||
+        description.trim().length > 100 ||
         typeof category !== "string" ||
         !category.trim() ||
         amount === null ||
@@ -141,98 +174,95 @@ const userId = req.session.userId;
         });
     }
 
-    // Use today's date if the user does not provide one
+    // Use today's local date if no date was provided
     const today = new Date();
+
     const defaultDate =
         `${today.getFullYear()}-` +
         `${String(today.getMonth() + 1).padStart(2, "0")}-` +
         `${String(today.getDate()).padStart(2, "0")}`;
 
-    const transactionDate = date === undefined ? defaultDate : date;
+    const transactionDate = date === undefined
+        ? defaultDate
+        : date;
 
     // Validate the transaction date
-    if (
-        typeof transactionDate !== "string" ||
-        !/^\d{4}-\d{2}-\d{2}$/.test(transactionDate) ||
-        Number.isNaN(Date.parse(transactionDate)) ||
-        new Date(transactionDate).toISOString().slice(0, 10) !== transactionDate
-    ) {
+    if (!isValidTransactionDate(transactionDate)) {
         return res.status(400).json({
             success: false,
             message: "Please provide a valid date in YYYY-MM-DD format."
         });
     }
 
-    // Validate supported transaction years
-if (
-    transactionDate < "2026-01-01" ||
-    transactionDate > "2027-12-31"
-) {
-    return res.status(400).json({
-        success: false,
-        message: "Transaction date must be between 2026 and 2027."
-    });
-}
-
-// Store the original transaction date
-const transactionDates = [transactionDate];
-
-// Generate dates for repeated transactions
-if (repeatUntil !== undefined) {
-
-    const startMonth = transactionDate.slice(0, 7);
-
+    // Restrict supported transaction dates
     if (
-        typeof repeatUntil !== "string" ||
-        !/^202[67]-(0[1-9]|1[0-2])$/.test(repeatUntil) ||
-        repeatUntil < startMonth
+        transactionDate < "2026-01-01" ||
+        transactionDate > "2027-12-31"
     ) {
         return res.status(400).json({
             success: false,
-            message: "Invalid repeat ending month."
+            message: "Transaction date must be between January 2026 and December 2027."
         });
     }
 
-    const [startYear, startMonthNumber, originalDay] =
-        transactionDate.split("-").map(Number);
+    // Store the original transaction date
+    const transactionDates = [transactionDate];
 
-    let year = startYear;
-    let month = startMonthNumber;
+    // Generate dates for repeated transactions
+    if (repeatUntil !== undefined) {
+        const startMonth = transactionDate.slice(0, 7);
 
-    while (true) {
-
-        month++;
-
-        if (month > 12) {
-            month = 1;
-            year++;
+        if (
+            typeof repeatUntil !== "string" ||
+            !/^202[67]-(0[1-9]|1[0-2])$/.test(repeatUntil) ||
+            repeatUntil < startMonth
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid repeat ending month."
+            });
         }
 
-        const currentMonth = year + "-" +
-            String(month).padStart(2, "0");
+        const [startYear, startMonthNumber, originalDay] =
+            transactionDate.split("-").map(Number);
 
-        if (currentMonth > repeatUntil) {
-            break;
+        let year = startYear;
+        let month = startMonthNumber;
+
+        while (true) {
+            month++;
+
+            if (month > 12) {
+                month = 1;
+                year++;
+            }
+
+            const currentMonth =
+                year + "-" + String(month).padStart(2, "0");
+
+            if (currentMonth > repeatUntil) {
+                break;
+            }
+
+            // Handle months with fewer days
+            const lastDay = new Date(year, month, 0).getDate();
+
+            const day = Math.min(originalDay, lastDay);
+
+            const newDate =
+                currentMonth + "-" + String(day).padStart(2, "0");
+
+            transactionDates.push(newDate);
         }
-
-        // Handle months with fewer days
-        const lastDay = new Date(year, month, 0).getDate();
-
-        const day = Math.min(originalDay, lastDay);
-
-        const newDate = currentMonth + "-" +
-            String(day).padStart(2, "0");
-
-        transactionDates.push(newDate);
     }
-}
 
     try {
         // Find the selected category
         const [categories] = await db.execute(
             `SELECT category_id
              FROM categories
-             WHERE name = ? AND LOWER(type) = ?
+             WHERE name = ?
+               AND LOWER(type) = ?
              LIMIT 1`,
             [category.trim(), type]
         );
@@ -244,18 +274,19 @@ if (repeatUntil !== undefined) {
             });
         }
 
-        // Prepare transaction records for all selected months
-        const transactionValues = transactionDates.map(function(currentDate) {
-
-            return [
-                userId,
-                type,
-                description.trim(),
-                categories[0].category_id,
-                Number(amount),
-                `${currentDate} 12:00:00`
-            ];
-        });
+        // Prepare transaction records
+        const transactionValues = transactionDates.map(
+            function(currentDate) {
+                return [
+                    userId,
+                    type,
+                    description.trim(),
+                    categories[0].category_id,
+                    Number(amount),
+                    `${currentDate} 12:00:00`
+                ];
+            }
+        );
 
         // Generate SQL placeholders
         const placeholders = transactionValues
@@ -265,16 +296,21 @@ if (repeatUntil !== undefined) {
         // Save all transactions in one database operation
         const [result] = await db.execute(
             `INSERT INTO transactions
-                (user_id, type, description, category_id,
-                amount, transaction_date)
-            VALUES ${placeholders}`,
+                (
+                    user_id,
+                    type,
+                    description,
+                    category_id,
+                    amount,
+                    transaction_date
+                )
+             VALUES ${placeholders}`,
             transactionValues.flat()
         );
 
-        // Return successful response
         res.status(201).json({
             success: true,
-            message: "Transactions saved to MySQL.",
+            message: "Transactions saved successfully.",
             createdCount: result.affectedRows,
 
             transaction: {
@@ -287,8 +323,7 @@ if (repeatUntil !== undefined) {
             }
         });
 
-    }
-     catch (error) {
+    } catch (error) {
         console.error("Transaction error:", error.message);
 
         res.status(500).json({
@@ -297,6 +332,7 @@ if (repeatUntil !== undefined) {
         });
     }
 });
+
 
 // Get transactions for the selected month
 app.get("/api/transactions", async (req, res) => {
@@ -309,18 +345,23 @@ app.get("/api/transactions", async (req, res) => {
         });
     }
 
-    // Default to the current month if none is selected
-    const currentMonth = new Date().toISOString().slice(0, 7);
+    // Get the current month using the server's local date
+    const now = new Date();
+
+    const currentMonth =
+        now.getFullYear() + "-" +
+        String(now.getMonth() + 1).padStart(2, "0");
+
     const month = req.query.month || currentMonth;
 
-    // Validate YYYY-MM format
+    // Allow months from January 2026 to December 2027
     if (
         typeof month !== "string" ||
-        !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)
+        !/^202[67]-(0[1-9]|1[0-2])$/.test(month)
     ) {
         return res.status(400).json({
             success: false,
-            message: "Invalid month. Use YYYY-MM format."
+            message: "Please select a valid month between January 2026 and December 2027."
         });
     }
 
@@ -334,14 +375,19 @@ app.get("/api/transactions", async (req, res) => {
                 t.description,
                 c.name AS category,
                 t.amount,
-                DATE_FORMAT(t.transaction_date, '%Y-%m-%d') AS date
+                DATE_FORMAT(
+                    t.transaction_date,
+                    '%Y-%m-%d'
+                ) AS date
              FROM transactions t
              JOIN categories c
                 ON t.category_id = c.category_id
              WHERE t.user_id = ?
                AND t.transaction_date >= ?
                AND t.transaction_date < DATE_ADD(?, INTERVAL 1 MONTH)
-             ORDER BY t.transaction_date DESC, t.transaction_id DESC`,
+             ORDER BY
+                t.transaction_date DESC,
+                t.transaction_id DESC`,
             [userId, startDate, startDate]
         );
 
@@ -366,6 +412,7 @@ app.get("/api/transactions", async (req, res) => {
     }
 });
 
+
 // Delete an individual transaction
 app.delete("/api/transactions/:id", async (req, res) => {
     const userId = req.session.userId;
@@ -379,7 +426,10 @@ app.delete("/api/transactions/:id", async (req, res) => {
     }
 
     // Validate transaction ID
-    if (!Number.isSafeInteger(transactionId) || transactionId <= 0) {
+    if (
+        !Number.isSafeInteger(transactionId) ||
+        transactionId <= 0
+    ) {
         return res.status(400).json({
             success: false,
             message: "Invalid transaction ID."
@@ -390,7 +440,7 @@ app.delete("/api/transactions/:id", async (req, res) => {
         const [result] = await db.execute(
             `DELETE FROM transactions
              WHERE transaction_id = ?
-             AND user_id = ?`,
+               AND user_id = ?`,
             [transactionId, userId]
         );
 
@@ -416,6 +466,7 @@ app.delete("/api/transactions/:id", async (req, res) => {
     }
 });
 
+
 // Clear transactions for the selected month
 app.delete("/api/transactions", async (req, res) => {
     const userId = req.session.userId;
@@ -430,14 +481,14 @@ app.delete("/api/transactions", async (req, res) => {
     // Require a selected month
     const month = req.query.month;
 
-    // Validate YYYY-MM format
+    // Allow months from January 2026 to December 2027
     if (
         typeof month !== "string" ||
-        !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)
+        !/^202[67]-(0[1-9]|1[0-2])$/.test(month)
     ) {
         return res.status(400).json({
             success: false,
-            message: "Please provide a valid month in YYYY-MM format."
+            message: "Please select a valid month between January 2026 and December 2027."
         });
     }
 
@@ -468,9 +519,11 @@ app.delete("/api/transactions", async (req, res) => {
     }
 });
 
+
 // ==============================
 // MONTHLY BUDGET
 // ==============================
+
 
 // Save or update a budget for the selected month
 app.post("/api/budgets", async (req, res) => {
@@ -486,6 +539,7 @@ app.post("/api/budgets", async (req, res) => {
     const amount = Number(req.body.amount);
     const month = req.body.month;
 
+    // Validate budget amount
     if (!Number.isFinite(amount) || amount <= 0) {
         return res.status(400).json({
             success: false,
@@ -500,9 +554,10 @@ app.post("/api/budgets", async (req, res) => {
     ) {
         return res.status(400).json({
             success: false,
-            message: "Please select a valid month between 2026 and 2027."
+            message: "Please select a valid month between January 2026 and December 2027."
         });
     }
+
     const startDate = `${month}-01`;
 
     // Debug: confirm which user's monthly budget is being saved
@@ -541,6 +596,7 @@ app.post("/api/budgets", async (req, res) => {
     }
 });
 
+
 // Get the budget and spending for the selected month
 app.get("/api/budgets", async (req, res) => {
     const userId = req.session.userId;
@@ -552,17 +608,23 @@ app.get("/api/budgets", async (req, res) => {
         });
     }
 
-    const currentMonth = new Date().toISOString().slice(0, 7);
+    // Get the current month using the server's local date
+    const now = new Date();
+
+    const currentMonth =
+        now.getFullYear() + "-" +
+        String(now.getMonth() + 1).padStart(2, "0");
+
     const month = req.query.month || currentMonth;
 
-    // Only allow months in 2026 to December 2027
+    // Allow months from January 2026 to December 2027
     if (
         typeof month !== "string" ||
         !/^202[67]-(0[1-9]|1[0-2])$/.test(month)
     ) {
         return res.status(400).json({
             success: false,
-            message: "Please select a valid between 2026 and 2027."
+            message: "Please select a valid month between January 2026 and December 2027."
         });
     }
 

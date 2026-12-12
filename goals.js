@@ -3,6 +3,9 @@ const goalForm = document.getElementById("goalForm");
 const goalMessage = document.getElementById("goalMessage");
 const goalsList = document.getElementById("goalsList");
 
+const startDateInput = document.getElementById("start_date");
+const endDateInput = document.getElementById("end_date");
+
 const currency = new Intl.NumberFormat("en-US", {
     style: "currency",
     currency: "USD"
@@ -10,6 +13,48 @@ const currency = new Intl.NumberFormat("en-US", {
 
 function formatMoney(amount) {
     return currency.format(Number(amount) || 0);
+}
+
+// Return today's date in local YYYY-MM-DD format.
+function getLocalDate() {
+    const today = new Date();
+
+    const year = today.getFullYear();
+    const month = String(today.getMonth() + 1).padStart(2, "0");
+    const day = String(today.getDate()).padStart(2, "0");
+
+    return `${year}-${month}-${day}`;
+}
+
+// Set default dates and keep the date fields consistent.
+function setupGoalDateInputs() {
+    if (!startDateInput || !endDateInput) {
+        return;
+    }
+
+    const today = getLocalDate();
+
+    startDateInput.value = today;
+    startDateInput.max = endDateInput.value || "";
+
+    endDateInput.min = startDateInput.value;
+
+    startDateInput.addEventListener("change", () => {
+        endDateInput.min = startDateInput.value;
+
+        if (
+            endDateInput.value &&
+            endDateInput.value < startDateInput.value
+        ) {
+            endDateInput.value = "";
+        }
+
+        startDateInput.max = endDateInput.value || "";
+    });
+
+    endDateInput.addEventListener("change", () => {
+        startDateInput.max = endDateInput.value || "";
+    });
 }
 
 function createElement(tag, className, text) {
@@ -66,6 +111,7 @@ function getGoalProgress(goal) {
     };
 }
 
+// Calculate the monthly savings needed using remaining calendar months.
 function getMonthlySavings(remaining, endDate) {
     if (remaining <= 0) {
         return {
@@ -90,9 +136,6 @@ function getMonthlySavings(remaining, endDate) {
         };
     }
 
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-
     const deadline = new Date(
         parts[0],
         parts[1] - 1,
@@ -101,6 +144,9 @@ function getMonthlySavings(remaining, endDate) {
 
     deadline.setHours(0, 0, 0, 0);
 
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
     if (deadline < today) {
         return {
             amount: null,
@@ -108,14 +154,11 @@ function getMonthlySavings(remaining, endDate) {
         };
     }
 
-    const daysRemaining = Math.max(
-        1,
-        Math.ceil((deadline - today) / (1000 * 60 * 60 * 24))
-    );
-
+    // Include the current month and the deadline month.
     const monthsRemaining = Math.max(
         1,
-        Math.ceil(daysRemaining / 30.4375)
+        (deadline.getFullYear() - today.getFullYear()) * 12 +
+        (deadline.getMonth() - today.getMonth()) + 1
     );
 
     const monthlyAmount = remaining / monthsRemaining;
@@ -135,6 +178,9 @@ function createGoalCard(goal) {
     );
 
     const item = createElement("div", "goal-item");
+
+    // Identify the card so it can be reopened after refreshing goals.
+    item.dataset.goalId = String(goal.goal_id);
 
     const name = createElement("h3", "", goal.goal_name);
 
@@ -253,7 +299,7 @@ function createGoalCard(goal) {
 
     insight.appendChild(insightText);
 
-    // Track Progress button
+    // Track Progress button.
     const trackButton = createElement(
         "button",
         "track-progress-button",
@@ -306,7 +352,7 @@ function createGoalCard(goal) {
     dateInput.type = "date";
     dateInput.name = "contribution_date";
     dateInput.required = true;
-    dateInput.value = new Date().toLocaleDateString("en-CA");
+    dateInput.value = getLocalDate();
 
     if (goal.start_date) {
         dateInput.min = String(goal.start_date).slice(0, 10);
@@ -440,23 +486,31 @@ function createGoalCard(goal) {
                 );
             }
 
-            contributionMessage.textContent =
-                "Contribution saved successfully!";
-            contributionMessage.classList.add("success");
-
-            contributionForm.reset();
-
-            dateInput.value = new Date().toLocaleDateString("en-CA");
-
-            if (goal.start_date) {
-                dateInput.min = String(goal.start_date).slice(0, 10);
-            }
-
-            if (endDate) {
-                dateInput.max = String(endDate).slice(0, 10);
-            }
-
+            // Refresh the goals so the saved amount and progress update.
             await loadGoals();
+
+            // Show the success message outside the refreshed goal card.
+            goalMessage.textContent =
+                "Contribution saved successfully!";
+
+            goalMessage.className = "message success";
+
+            // Reopen the updated goal's contribution panel.
+            const updatedGoalCard = Array.from(
+                goalsList.querySelectorAll(".goal-item")
+            ).find(card =>
+                card.dataset.goalId === String(goal.goal_id)
+            );
+
+            if (updatedGoalCard) {
+                const updatedTrackButton = updatedGoalCard.querySelector(
+                    ".track-progress-button"
+                );
+
+                if (updatedTrackButton) {
+                    updatedTrackButton.click();
+                }
+            }
 
         } catch (error) {
             console.error("Save contribution error:", error);
@@ -464,7 +518,8 @@ function createGoalCard(goal) {
             contributionMessage.textContent =
                 error.message || "Could not save contribution.";
 
-            contributionMessage.classList.add("error");
+            contributionMessage.className =
+                "contribution-message error";
 
         } finally {
             addContributionButton.disabled = false;
@@ -654,7 +709,7 @@ async function loadGoals() {
     }
 }
 
-// Create a new savings goal
+// Create a new savings goal.
 goalForm.addEventListener("submit", async event => {
     event.preventDefault();
 
@@ -742,6 +797,15 @@ goalForm.addEventListener("submit", async event => {
 
         goalForm.reset();
 
+        // Restore the default start date after resetting the form.
+        if (startDateInput && endDateInput) {
+            startDateInput.value = getLocalDate();
+            endDateInput.value = "";
+
+            endDateInput.min = startDateInput.value;
+            startDateInput.max = "";
+        }
+
         await loadGoals();
 
     } catch (error) {
@@ -754,4 +818,6 @@ goalForm.addEventListener("submit", async event => {
     }
 });
 
+// Initialize the page.
+setupGoalDateInputs();
 loadGoals();

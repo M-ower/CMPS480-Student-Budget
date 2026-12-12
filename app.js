@@ -120,22 +120,24 @@ function getCurrentMonth() {
 
 
 // Fill with 24 calendar months (January 2026 - December 2027)
+
+// Populate the month selector with 24 months:
+// 12 months before the current month and 12 months after.
+// Populate the month selector with January 2026 through December 2027.
 function setupMonthSelector() {
     if (!monthSelector) return;
 
-    const startYear = 2026;
     const totalMonths = 24;
 
     monthSelector.innerHTML = "";
 
     for (let i = 0; i < totalMonths; i++) {
-        const year = startYear + Math.floor(i / 12);
-        const month = (i % 12) + 1;
+        const date = new Date(2026, i, 1);
 
-        const date = new Date(year, month - 1, 1);
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, "0");
 
-        const value = year + "-" +
-            String(month).padStart(2, "0");
+        const value = year + "-" + month;
 
         const option = document.createElement("option");
         option.value = value;
@@ -148,19 +150,11 @@ function setupMonthSelector() {
         monthSelector.appendChild(option);
     }
 
-        // Automatically select the current month
-        const currentMonth = getCurrentMonth();
+    const currentMonth = getCurrentMonth();
 
-        const currentMonthOption = monthSelector.querySelector(
-            'option[value="' + currentMonth + '"]'
-        );
+    monthSelector.value = currentMonth;
 
-        monthSelector.value = currentMonthOption
-        ? currentMonth
-        : "2026-01";
-
-        monthSelector.addEventListener("change", function() {
-
+    monthSelector.addEventListener("change", function() {
         if (transactionForm) {
             clearTransactionMessage();
             setDefaultTransactionDate();
@@ -172,11 +166,13 @@ function setupMonthSelector() {
         if (budgetForm) {
             loadBudgetPage();
         }
+
         if (document.getElementById("categoryList")) {
             loadAnalytics();
         }
     });
 }
+
 
 
 // Default transaction date and restrict selected month
@@ -857,6 +853,7 @@ if (budgetForm) {
 // LOAD BUDGET DATA FROM THE DATABASE API
 // ============================================
 
+
 async function loadBudgetData(month) {
     const response = await fetch(
         "/api/budgets?month=" + encodeURIComponent(month),
@@ -874,15 +871,32 @@ async function loadBudgetData(month) {
 
     const data = await response.json();
 
-    if (!data.success || !data.budget) {
+    if (!data.success) {
         throw new Error(
             data.message || "Could not load monthly budget."
         );
     }
 
-    return data.budget;
-    
+    // A month without a saved budget should still load normally.
+    // This allows users to create a budget for a new month.
+    if (!data.budget) {
+        return {
+            amount: 0,
+            spent: 0,
+            remaining: 0
+        };
+    }
+
+    return {
+        amount: Number(data.budget.amount) || 0,
+        spent: Number(data.budget.spent) || 0,
+        remaining: data.budget.remaining !== undefined
+            ? Number(data.budget.remaining)
+            : (Number(data.budget.amount) || 0) -
+              (Number(data.budget.spent) || 0)
+    };
 }
+
 
 
 
@@ -890,17 +904,17 @@ async function loadBudgetData(month) {
 // LOAD BUDGET INFORMATION
 // ============================================
 
+// Load and display the selected month's budget information.
 async function loadBudgetPage() {
     try {
         const month = monthSelector
             ? monthSelector.value
             : getCurrentMonth();
 
-        // Load the selected month's budget and spending
+        // Load the selected month's budget and spending.
         const budgetData = await loadBudgetData(month);
 
-        // Do not display data if the user selected another month
-        // while the request was loading.
+        // Ignore outdated responses if the user switches months.
         if (monthSelector && monthSelector.value !== month) {
             return;
         }
@@ -925,14 +939,13 @@ async function loadBudgetPage() {
         }
 
         // Show a dash when no monthly budget has been set.
-        // Otherwise, display the actual remaining amount.
-
         if (budgetRemaining) {
             budgetRemaining.textContent = monthlyBudget <= 0
                 ? "-"
                 : formatMoney(remaining);
         }
 
+        // Update the monthly budget progress display.
         updateBudgetProgress(
             monthlyBudget,
             expenses,
