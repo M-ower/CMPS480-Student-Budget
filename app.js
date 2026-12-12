@@ -1025,8 +1025,11 @@ async function loadAnalytics() {
         document.getElementById("analyticsBalance").textContent =
             formatMoney(analytics.balance);
 
+        // Show a dash when no monthly budget has been set.
         document.getElementById("remainingBudget").textContent =
-            formatMoney(analytics.remainingBudget);
+            Number(analytics.monthlyBudget) > 0
+                ? formatMoney(analytics.remainingBudget)
+                : "-";
 
         displayCategories(
             analytics.categories || {},
@@ -1573,6 +1576,16 @@ if (registerForm) {
             message.className = "message error";
             return;
         }
+
+        // Validate first and last names
+        const namePattern = /^\p{L}[\p{L}\p{M}]*(?:[ '\u2019-]\p{L}[\p{L}\p{M}]*)*$/u;
+
+        if (!namePattern.test(firstName) || !namePattern.test(lastName)) {
+            message.textContent =
+                "Please enter valid first and last names without numbers or invalid symbols.";
+            message.className = "message error";
+            return;
+}
 
         // Validate password length
         if (password.length < 12) {

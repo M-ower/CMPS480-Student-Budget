@@ -1379,6 +1379,7 @@ app.post("/api/logout", (req, res) => {
 app.post("/api/register", async (req, res) => {
     const { firstName, lastName, email, password } = req.body;
 
+    // Validate registration information
     if (
         typeof firstName !== "string" ||
         typeof lastName !== "string" ||
@@ -1396,6 +1397,19 @@ app.post("/api/register", async (req, res) => {
         return res.status(400).json({
             success: false,
             message: "Enter valid details and a password of at least 12 characters."
+        });
+    }
+
+    // Validate first and last names
+    const namePattern = /^\p{L}[\p{L}\p{M}]*(?:[ '\u2019-]\p{L}[\p{L}\p{M}]*)*$/u;
+
+    if (
+        !namePattern.test(firstName.trim()) ||
+        !namePattern.test(lastName.trim())
+    ) {
+        return res.status(400).json({
+            success: false,
+            message: "Please enter valid first and last names without numbers or invalid symbols."
         });
     }
 
