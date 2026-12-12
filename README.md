@@ -219,7 +219,7 @@ Testing included:
 
 ## Team Members and Contributions
 
-### John Paretzoglou
+### John
 
 - Login and Registration.
 - Authentication and security.
@@ -234,7 +234,7 @@ Testing included:
 - Budget and savings calculations.
 - Goal progress tracking and testing.
 
-### Akshat (Aki)
+### Aki
 
 - Analytics.
 - Monthly and yearly financial analysis.
