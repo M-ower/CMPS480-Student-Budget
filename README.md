@@ -276,3 +276,12 @@ together as a team.
 
 Our main goal was to create a simple and useful application that helps
 students develop better financial habits and make better financial decisions.
+
+## Project Documentation
+
+The final project documentation is available below:
+
+- [Business Model Canvas](./docs/Business-Model-Canvas)
+- [Final Presentation](./docs/Final-Presentation)
+- [Prototype Improvements](./docs/Prototype-Improvements)
+- [Use Cases](./docs/Use-Cases)
